@@ -1,0 +1,604 @@
+/* GLOBAL */
+* {
+  box-sizing: border-box;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, Arial, sans-serif;
+  background: #030812;
+  color: #f4f9ff;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 75% 35%, #102b4b 0%, transparent 45%),
+    radial-gradient(ellipse at 10% 80%, #0b1b32 0%, transparent 45%),
+    #030812;
+  color: #f4f9ff;
+}
+
+/* NAVIGATION */
+.navbar {
+  position: relative;
+  z-index: 20;
+  width: min(1200px, 92%);
+  margin: auto;
+  padding: 24px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-bottom: 1px solid rgba(190, 230, 255, 0.12);
+}
+
+.logo,
+.footer-logo {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px;
+}
+
+.nav-links a,
+.footer-links a {
+  color: #b9cce0;
+  text-decoration: none;
+  font-size: 13px;
+  transition: 0.3s;
+}
+
+.nav-links a:hover,
+.footer-links a:hover {
+  color: #ffffff;
+}
+
+.login-btn,
+.primary-btn,
+.secondary-btn {
+  padding: 13px 24px;
+  border-radius: 30px;
+  transition: 0.3s;
+}
+
+.login-btn {
+  color: white;
+  border: 1px solid rgba(190, 230, 255, 0.3);
+  background: rgba(160, 205, 255, 0.1);
+  backdrop-filter: blur(15px);
+}
+
+.login-btn:hover {
+  background: rgba(160, 205, 255, 0.2);
+}
+
+.login-panel {
+  position: absolute;
+  z-index: 30;
+  top: 95px;
+  right: 5%;
+  width: min(340px, 90%);
+  padding: 28px;
+  border: 1px solid rgba(210, 240, 255, 0.25);
+  border-radius: 22px;
+  background: rgba(9, 25, 45, 0.95);
+  backdrop-filter: blur(25px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+}
+
+.login-panel h3 {
+  margin-top: 0;
+}
+
+.login-panel input {
+  width: 100%;
+  margin: 8px 0;
+  padding: 13px;
+  border: 1px solid rgba(190, 230, 255, 0.2);
+  border-radius: 10px;
+  background: #071426;
+  color: white;
+}
+
+/* BUTTONS */
+.primary-btn {
+  border: none;
+  background: linear-gradient(135deg, #b5eaff, #6bb9ec);
+  color: #061426;
+  font-weight: 700;
+}
+
+.primary-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px rgba(100, 190, 255, 0.25);
+}
+
+.secondary-btn {
+  border: 1px solid rgba(190, 230, 255, 0.3);
+  background: rgba(160, 205, 255, 0.07);
+  color: white;
+  backdrop-filter: blur(15px);
+}
+
+.secondary-btn:hover {
+  background: rgba(160, 205, 255, 0.16);
+}
+
+/* HOME */
+.hero {
+  position: relative;
+  z-index: 20;
+  width: min(1150px, 90%);
+  min-height: 75vh;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 60px;
+}
+
+.hero-content {
+  max-width: 650px;
+}
+
+.eyebrow {
+  color: #8edcff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.hero h1 {
+  margin: 25px 0;
+  font-size: clamp(48px, 6vw, 76px);
+  line-height: 1.08;
+  letter-spacing: -3px;
+}
+
+.hero h1 span,
+.section-heading h2 span {
+  color: #9cddff;
+}
+
+.hero-content>p {
+  max-width: 550px;
+  color: #b4c5d8;
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+.hero-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-top: 35px;
+}
+
+.hero-card {
+  position: relative;
+  width: 310px;
+  min-width: 260px;
+  padding: 45px 30px;
+  text-align: center;
+  border: 1px solid rgba(210, 240, 255, 0.25);
+  border-radius: 28px;
+  background: linear-gradient(145deg,
+      rgba(180, 225, 255, 0.16),
+      rgba(100, 155, 210, 0.04));
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  box-shadow:
+    0 25px 80px rgba(0, 0, 0, 0.35),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2);
+}
+
+.card-icon {
+  font-size: 45px;
+  color: #a8e5ff;
+}
+
+.hero-card h2 {
+  font-size: 25px;
+  margin-bottom: 8px;
+}
+
+.hero-card p {
+  color: #b9d5e8;
+}
+
+.card-line {
+  height: 1px;
+  margin: 25px 0;
+  background: rgba(210, 240, 255, 0.2);
+}
+
+.hero-card span {
+  color: #8edcff;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+/* SECTION HEADINGS */
+.section-heading {
+  max-width: 720px;
+  margin: 0 auto 55px;
+  text-align: center;
+}
+
+.section-heading h2 {
+  margin: 20px 0;
+  font-size: clamp(35px, 5vw, 52px);
+  letter-spacing: -2px;
+}
+
+.section-heading p {
+  color: #b4c5d8;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+/* ABOUT */
+.about-section,
+.impact-section,
+.donation-section,
+.volunteer-section,
+.shelter-section,
+.testimonial-section,
+.contact-section {
+  position: relative;
+  z-index: 20;
+  width: min(1150px, 90%);
+  margin: 40px auto 100px;
+  padding: 80px 0;
+}
+
+.about-cards,
+.impact-cards,
+.shelter-cards,
+.testimonial-cards {
+  display: grid;
+  gap: 25px;
+}
+
+.about-cards {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.about-card,
+.impact-card,
+.shelter-card,
+.testimonial-card {
+  border: 1px solid rgba(210, 240, 255, 0.2);
+  border-radius: 24px;
+  background: linear-gradient(145deg,
+      rgba(180, 225, 255, 0.13),
+      rgba(100, 155, 210, 0.035));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.2);
+  transition: transform 0.3s, border-color 0.3s;
+}
+
+.about-card:hover,
+.impact-card:hover,
+.shelter-card:hover,
+.testimonial-card:hover {
+  transform: translateY(-8px);
+  border-color: rgba(150, 220, 255, 0.55);
+}
+
+.about-card {
+  padding: 35px 28px;
+}
+
+.about-icon,
+.impact-icon,
+.shelter-icon {
+  font-size: 38px;
+  margin-bottom: 20px;
+}
+
+.about-card h3,
+.shelter-card h3,
+.testimonial-card h3 {
+  color: #eaf7ff;
+  font-size: 21px;
+}
+
+.about-card p,
+.shelter-card p {
+  color: #a9bfd4;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* IMPACT */
+.impact-cards {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+
+.impact-card {
+  padding: 35px 20px;
+  text-align: center;
+}
+
+.impact-card h3 {
+  color: #9cddff;
+  font-size: 32px;
+  margin: 10px 0;
+}
+
+.impact-card p {
+  color: #b4c5d8;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* FORMS */
+.donation-form,
+.volunteer-form,
+.contact-form {
+  width: min(100%, 540px);
+  margin: 0 auto;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 1px solid rgba(210, 240, 255, 0.25);
+  border-radius: 28px;
+  background: linear-gradient(145deg,
+      rgba(180, 225, 255, 0.15),
+      rgba(100, 155, 210, 0.045));
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.3);
+}
+
+.donation-form h3,
+.volunteer-form h3,
+.contact-form h3 {
+  margin: 0 0 15px;
+  text-align: center;
+  color: #eaf7ff;
+  font-size: 27px;
+}
+
+.donation-form label,
+.volunteer-form label,
+.contact-form label {
+  color: #c5e4f8;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.donation-form input,
+.donation-form select,
+.volunteer-form input,
+.volunteer-form select,
+.contact-form input,
+.contact-form textarea {
+  width: 100%;
+  padding: 15px;
+  color: #f4f9ff;
+  background: rgba(3, 12, 27, 0.75);
+  border: 1px solid rgba(190, 230, 255, 0.25);
+  border-radius: 12px;
+  outline: none;
+  font: inherit;
+}
+
+.donation-form input:focus,
+.donation-form select:focus,
+.volunteer-form input:focus,
+.volunteer-form select:focus,
+.contact-form input:focus,
+.contact-form textarea:focus {
+  border-color: #8edcff;
+  box-shadow: 0 0 0 3px rgba(142, 220, 255, 0.12);
+}
+
+.donation-form select option,
+.volunteer-form select option {
+  background: #071426;
+  color: white;
+}
+
+.donation-submit {
+  margin-top: 15px;
+  padding: 16px;
+  font-size: 15px;
+}
+
+.donation-success {
+  padding: 15px;
+  color: #a8f5d0;
+  background: rgba(70, 200, 140, 0.1);
+  border: 1px solid rgba(100, 230, 170, 0.3);
+  border-radius: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.demo-note {
+  color: #8299b1;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* SHELTERS */
+.shelter-cards {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.shelter-card {
+  padding: 30px;
+}
+
+.shelter-card span {
+  display: block;
+  color: #8edcff;
+  font-size: 12px;
+  margin: 18px 0;
+}
+
+.shelter-card .secondary-btn {
+  width: 100%;
+}
+
+/* TESTIMONIALS */
+.testimonial-cards {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.testimonial-card {
+  padding: 30px;
+}
+
+.testimonial-card>p {
+  color: #c4d8e9;
+  font-size: 16px;
+  line-height: 1.8;
+}
+
+.stars {
+  color: #9cddff;
+  letter-spacing: 4px;
+  font-size: 20px;
+}
+
+/* CONTACT */
+.contact-form textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+/* FOOTER */
+.site-footer {
+  position: relative;
+  z-index: 20;
+  padding: 55px 20px 25px;
+  text-align: center;
+  color: #8299b1;
+  border-top: 1px solid rgba(190, 230, 255, 0.1);
+}
+
+.footer-logo {
+  color: #f4f9ff;
+  margin-bottom: 15px;
+}
+
+.footer-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 25px;
+  margin: 25px 0;
+}
+
+.copyright {
+  font-size: 12px;
+  margin-top: 30px;
+}
+
+/* RESPONSIVE DESIGN */
+@media (max-width: 1000px) {
+  .navbar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .impact-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .shelter-cards,
+  .testimonial-cards {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 750px) {
+  .hero {
+    padding: 70px 0;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero-card {
+    align-self: center;
+    width: min(100%, 350px);
+  }
+
+  .hero h1 {
+    letter-spacing: -2px;
+  }
+
+  .about-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .nav-links {
+    width: 100%;
+    gap: 15px;
+  }
+
+  .nav-links a {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 550px) {
+
+  .impact-cards,
+  .shelter-cards,
+  .testimonial-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .donation-form,
+  .volunteer-form,
+  .contact-form {
+    padding: 25px 20px;
+  }
+
+  .about-section,
+  .impact-section,
+  .donation-section,
+  .volunteer-section,
+  .shelter-section,
+  .testimonial-section,
+  .contact-section {
+    padding: 45px 0;
+  }
+
+  .section-heading h2 {
+    letter-spacing: -1px;
+  }
+}
+
+/* PROFESSIONAL VISUAL POLISH */
