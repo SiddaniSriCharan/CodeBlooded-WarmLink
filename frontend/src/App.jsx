@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Toaster } from 'react-hot-toast'
 import './App.css'
 import Snowfall from './Snowfall'
 import {
@@ -7,23 +9,23 @@ import {
   fetchShelterDetails,
   fetchShelters,
   getGuestDonorSession,
-  loginUser,
   registerVolunteer,
   sendContactMessage,
 } from './api/client'
+import { AuthProvider } from './context/AuthContext'
+import { getDashboardPathForRole, useAuth } from './context/authUtils'
+import ProtectedRoute from './components/ProtectedRoute'
+import SignInPage from './pages/SignInPage'
+import RegisterPage from './pages/RegisterPage'
+import DonorDashboard from './pages/DonorDashboard'
+import ShelterDashboard from './pages/ShelterDashboard'
+import VolunteerDashboard from './pages/VolunteerDashboard'
+import AdminDashboard from './pages/AdminDashboard'
 
-const AUTH_STORAGE_KEY = 'warmlink_auth'
+function HomePage() {
+  const { auth, logout } = useAuth()
+  const navigate = useNavigate()
 
-function loadStoredAuth() {
-  try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
-}
-
-function App() {
   const [donation, setDonation] = useState({
     name: '',
     email: '',
@@ -43,13 +45,6 @@ function App() {
     email: '',
     message: '',
   })
-
-  const [auth, setAuth] = useState(() => loadStoredAuth())
-  const [loginForm, setLoginForm] = useState({ email: '', password: '' })
-  const [loginOpen, setLoginOpen] = useState(false)
-  const [loginLoading, setLoginLoading] = useState(false)
-  const [loginMessage, setLoginMessage] = useState('')
-  const [loginError, setLoginError] = useState('')
 
   const [donationMessage, setDonationMessage] = useState('')
   const [donationError, setDonationError] = useState('')
@@ -124,43 +119,8 @@ function App() {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const saveAuthSession = (session) => {
-    setAuth(session)
-    try {
-      if (session) {
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
-      } else {
-        localStorage.removeItem(AUTH_STORAGE_KEY)
-      }
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
-  }
-
-  const handleLogin = async (e) => {
-    e.preventDefault()
-    setLoginLoading(true)
-    setLoginError('')
-    setLoginMessage('')
-    try {
-      const res = await loginUser({
-        email: loginForm.email,
-        password: loginForm.password,
-      })
-      saveAuthSession({ token: res.token, user: res.user })
-      setLoginMessage(`Signed in as ${res.user.name} (${res.user.role}).`)
-      setLoginForm({ email: '', password: '' })
-    } catch (err) {
-      setLoginError(err.message || 'Login failed')
-    } finally {
-      setLoginLoading(false)
-    }
-  }
-
   const handleLogout = () => {
-    saveAuthSession(null)
-    setLoginMessage('Signed out.')
-    setLoginError('')
+    logout()
   }
 
   const handleDonation = async (e) => {
@@ -287,49 +247,31 @@ function App() {
           <a href="#contact">Contact</a>
         </div>
 
-        <button className="login-btn" onClick={() => setLoginOpen(!loginOpen)}>
-          {auth?.user ? `${auth.user.name} (${auth.user.role})` : 'Login'}
-        </button>
-      </nav>
-
-      {loginOpen && (
-        <div className="login-panel">
-          <h3>Welcome to WarmLink</h3>
+        <div className="nav-auth-actions">
           {auth?.user ? (
-            <div>
-              <p>
-                Signed in as <strong>{auth.user.name}</strong> ({auth.user.role})
-              </p>
-              <button className="secondary-btn" onClick={handleLogout}>
-                Logout
+            <>
+              <button
+                className="login-btn"
+                onClick={() => navigate(getDashboardPathForRole(auth.user.role))}
+              >
+                {auth.user.name} ({auth.user.role})
               </button>
-            </div>
+              <button className="secondary-btn nav-compact-btn" onClick={handleLogout}>
+                Sign Out
+              </button>
+            </>
           ) : (
-            <form onSubmit={handleLogin}>
-              <p>Sign in with your WarmLink account</p>
-              <input
-                required
-                type="email"
-                placeholder="Email address"
-                value={loginForm.email}
-                onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
-              />
-              <input
-                required
-                type="password"
-                placeholder="Password"
-                value={loginForm.password}
-                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-              />
-              <button className="primary-btn" type="submit" disabled={loginLoading}>
-                {loginLoading ? 'Signing in...' : 'Login'}
-              </button>
-            </form>
+            <>
+              <Link to="/signin" className="login-btn" style={{ textDecoration: 'none' }}>
+                Sign In
+              </Link>
+              <Link to="/register" className="primary-btn nav-compact-btn" style={{ textDecoration: 'none' }}>
+                Register
+              </Link>
+            </>
           )}
-          {loginMessage && <p className="donation-success">{loginMessage}</p>}
-          {loginError && <p className="form-error">{loginError}</p>}
         </div>
-      )}
+      </nav>
 
       <main>
         {/* HOME */}
@@ -704,6 +646,66 @@ function App() {
         <p className="copyright">© 2026 WarmLink. Winter Relief & Volunteer Coordination Platform.</p>
       </footer>
     </div>
+  )
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              background: '#09192d',
+              color: '#f4f9ff',
+              border: '1px solid rgba(190, 230, 255, 0.22)',
+            },
+          }}
+        />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/signin" element={<SignInPage />} />
+          <Route path="/login" element={<SignInPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          <Route
+            path="/dashboard/donor"
+            element={
+              <ProtectedRoute allowedRoles={['Donor']}>
+                <DonorDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/shelter"
+            element={
+              <ProtectedRoute allowedRoles={['Shelter']}>
+                <ShelterDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/volunteer"
+            element={
+              <ProtectedRoute allowedRoles={['Volunteer']}>
+                <VolunteerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/dashboard/admin"
+            element={
+              <ProtectedRoute allowedRoles={['Admin']}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 
