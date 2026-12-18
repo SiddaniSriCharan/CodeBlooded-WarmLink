@@ -1,0 +1,100 @@
+const DEFAULT_API_BASE_URL = 'http://127.0.0.1:4000';
+
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL
+).replace(/\/+$/, '');
+
+async function apiRequest(path, { method = 'GET', body, token } = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new Error(
+      `Unable to reach WarmLink API at ${API_BASE_URL}. Please ensure the backend server is running.`
+    );
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    data = {};
+  }
+
+  if (!response.ok) {
+    const message =
+      data?.error?.message || data?.message || `Request failed with status ${response.status}`;
+    const err = new Error(message);
+    err.status = response.status;
+    err.code = data?.error?.code;
+    throw err;
+  }
+
+  return data;
+}
+
+export function loginUser({ email, password }) {
+  return apiRequest('/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  });
+}
+
+export function getGuestDonorSession({ name, email }) {
+  return apiRequest('/auth/guest-donor', {
+    method: 'POST',
+    body: { name, email },
+  });
+}
+
+export function createDonation({ name, email, itemType, quantity, description, pickupLocation }, token) {
+  return apiRequest('/donations', {
+    method: 'POST',
+    token,
+    body: {
+      name,
+      email,
+      itemType,
+      quantity: Number(quantity),
+      description,
+      pickupLocation,
+    },
+  });
+}
+
+export function registerVolunteer({ name, email, phone, interest, location }) {
+  return apiRequest('/volunteers', {
+    method: 'POST',
+    body: { name, email, phone, interest, location },
+  });
+}
+
+export function fetchShelters() {
+  return apiRequest('/shelters');
+}
+
+export function fetchShelterDetails(shelterId) {
+  return apiRequest(`/shelters/${encodeURIComponent(shelterId)}`);
+}
+
+export function fetchPublicImpact() {
+  return apiRequest('/impact');
+}
+
+export function sendContactMessage({ name, email, message }) {
+  return apiRequest('/contact', {
+    method: 'POST',
+    body: { name, email, message },
+  });
+}

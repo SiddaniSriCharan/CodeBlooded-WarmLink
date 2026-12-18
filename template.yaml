@@ -1,0 +1,136 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  WarmLink - Intelligent Winter Relief & Volunteer Coordination Platform
+  Serverless backend using AWS Lambda, Amazon API Gateway (HTTP API), and Amazon DynamoDB (ap-south-1).
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+  CorsOrigin:
+    Type: String
+    Default: '*'
+    Description: Allowed CORS origin for the React frontend (set to your frontend URL in production)
+  JwtSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Secret key used to sign and verify WarmLink JWT tokens (provide at deploy time, never commit)
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 15
+    MemorySize: 256
+    Architectures:
+      - arm64
+    Environment:
+      Variables:
+        NODE_ENV: production
+        DYNAMODB_TABLE: !Ref WarmLinkTable
+        CORS_ORIGIN: !Ref CorsOrigin
+        JWT_SECRET: !Ref JwtSecret
+        JWT_EXPIRES_IN_SECONDS: '86400'
+        USE_IN_MEMORY_DB: 'false'
+        LOG_LEVEL: info
+
+Resources:
+  WarmLinkTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub warmlink-${EnvironmentName}
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  WarmLinkHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref CorsOrigin
+        AllowHeaders:
+          - Content-Type
+          - Authorization
+          - X-Amz-Date
+          - X-Api-Key
+        AllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+
+  WarmLinkApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub warmlink-api-${EnvironmentName}
+      CodeUri: backend/
+      Handler: src/handlers/router.handler
+      Description: WarmLink REST API Lambda router handling users, donations, shelters, requests, matching, assignments, and dashboard
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WarmLinkTable
+      Events:
+        AnyApiRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmLinkHttpApi
+            Path: /{proxy+}
+            Method: ANY
+        RootRoute:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref WarmLinkHttpApi
+            Path: /
+            Method: ANY
+
+Outputs:
+  ApiBaseUrl:
+    Description: WarmLink HTTP API Gateway endpoint URL (use as VITE_API_BASE_URL)
+    Value: !Sub 'https://${WarmLinkHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  DynamoDBTableName:
+    Description: WarmLink DynamoDB Single Table name
+    Value: !Ref WarmLinkTable
+  Region:
+    Description: Deployed AWS Region
+    Value: !Ref AWS::Region

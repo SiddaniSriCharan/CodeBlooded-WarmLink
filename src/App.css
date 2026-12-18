@@ -602,3 +602,72 @@ button {
 }
 
 /* PROFESSIONAL VISUAL POLISH */
+
+.form-error {
+  padding: 15px;
+  color: #ffb8b8;
+  background: rgba(230, 70, 90, 0.14);
+  border: 1px solid rgba(255, 110, 130, 0.35);
+  border-radius: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.shelter-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(3, 8, 18, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.shelter-detail-modal {
+  width: min(520px, 100%);
+  padding: 32px;
+  border: 1px solid rgba(210, 240, 255, 0.3);
+  border-radius: 24px;
+  background: rgba(9, 25, 45, 0.96);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.55);
+}
+
+.shelter-detail-modal h3 {
+  margin-top: 0;
+  color: #eaf7ff;
+}
+
+.shelter-detail-modal h4 {
+  margin: 22px 0 12px;
+  color: #9cddff;
+}
+
+.shelter-request-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shelter-request-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(190, 230, 255, 0.18);
+  background: rgba(3, 12, 27, 0.65);
+  font-size: 13px;
+}
+
+.priority-badge {
+  color: #8edcff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}

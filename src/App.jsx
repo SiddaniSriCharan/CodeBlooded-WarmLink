@@ -1,7 +1,27 @@
-
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 import Snowfall from './Snowfall'
+import {
+  createDonation,
+  fetchPublicImpact,
+  fetchShelterDetails,
+  fetchShelters,
+  getGuestDonorSession,
+  loginUser,
+  registerVolunteer,
+  sendContactMessage,
+} from './api/client'
+
+const AUTH_STORAGE_KEY = 'warmlink_auth'
+
+function loadStoredAuth() {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
 
 function App() {
   const [donation, setDonation] = useState({
@@ -24,43 +44,225 @@ function App() {
     message: '',
   })
 
-  const [donationMessage, setDonationMessage] = useState('')
-  const [volunteerMessage, setVolunteerMessage] = useState('')
-  const [contactMessage, setContactMessage] = useState('')
+  const [auth, setAuth] = useState(() => loadStoredAuth())
+  const [loginForm, setLoginForm] = useState({ email: '', password: '' })
   const [loginOpen, setLoginOpen] = useState(false)
+  const [loginLoading, setLoginLoading] = useState(false)
   const [loginMessage, setLoginMessage] = useState('')
+  const [loginError, setLoginError] = useState('')
+
+  const [donationMessage, setDonationMessage] = useState('')
+  const [donationError, setDonationError] = useState('')
+  const [donationLoading, setDonationLoading] = useState(false)
+
+  const [volunteerMessage, setVolunteerMessage] = useState('')
+  const [volunteerError, setVolunteerError] = useState('')
+  const [volunteerLoading, setVolunteerLoading] = useState(false)
+
+  const [contactMessage, setContactMessage] = useState('')
+  const [contactError, setContactError] = useState('')
+  const [contactLoading, setContactLoading] = useState(false)
+
+  const [shelters, setShelters] = useState([])
+  const [sheltersLoading, setSheltersLoading] = useState(true)
+  const [sheltersError, setSheltersError] = useState('')
+  const [selectedShelterDetail, setSelectedShelterDetail] = useState(null)
+  const [shelterDetailLoading, setShelterDetailLoading] = useState(false)
+  const [shelterDetailError, setShelterDetailError] = useState('')
+
+  const [impact, setImpact] = useState(null)
+  const [impactLoading, setImpactLoading] = useState(true)
+
+  const refreshImpact = async () => {
+    try {
+      const res = await fetchPublicImpact()
+      if (res?.impact) {
+        setImpact(res.impact)
+      }
+    } catch {
+      // Keep previous impact metrics if background refresh fails
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+
+    async function loadInitialData() {
+      try {
+        const [sheltersRes, impactRes] = await Promise.allSettled([
+          fetchShelters(),
+          fetchPublicImpact(),
+        ])
+
+        if (!active) return
+
+        if (sheltersRes.status === 'fulfilled') {
+          setShelters(sheltersRes.value.shelters || [])
+          setSheltersError('')
+        } else {
+          setSheltersError(sheltersRes.reason?.message || 'Could not load shelters')
+        }
+
+        if (impactRes.status === 'fulfilled' && impactRes.value?.impact) {
+          setImpact(impactRes.value.impact)
+        }
+      } finally {
+        if (active) {
+          setSheltersLoading(false)
+          setImpactLoading(false)
+        }
+      }
+    }
+
+    loadInitialData()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const scrollTo = (id) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
   }
 
-  const handleDonation = (e) => {
-    e.preventDefault()
-    setDonationMessage(
-      `Thank you, ${donation.name}! Your donation form has been submitted as a demo.`
-    )
-    setDonation({ name: '', email: '', item: 'Blankets', quantity: 1 })
+  const saveAuthSession = (session) => {
+    setAuth(session)
+    try {
+      if (session) {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session))
+      } else {
+        localStorage.removeItem(AUTH_STORAGE_KEY)
+      }
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
   }
 
-  const handleVolunteer = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault()
-    setVolunteerMessage(
-      `Thank you, ${volunteer.name}! Your volunteer form has been submitted as a demo.`
-    )
-    setVolunteer({ name: '', email: '', phone: '', interest: 'Distribution of essentials' })
+    setLoginLoading(true)
+    setLoginError('')
+    setLoginMessage('')
+    try {
+      const res = await loginUser({
+        email: loginForm.email,
+        password: loginForm.password,
+      })
+      saveAuthSession({ token: res.token, user: res.user })
+      setLoginMessage(`Signed in as ${res.user.name} (${res.user.role}).`)
+      setLoginForm({ email: '', password: '' })
+    } catch (err) {
+      setLoginError(err.message || 'Login failed')
+    } finally {
+      setLoginLoading(false)
+    }
   }
 
-  const handleContact = (e) => {
-    e.preventDefault()
-    setContactMessage('Thank you! Your demo message has been submitted.')
-    setContact({ name: '', email: '', message: '' })
+  const handleLogout = () => {
+    saveAuthSession(null)
+    setLoginMessage('Signed out.')
+    setLoginError('')
   }
 
-  const shelters = [
-    { name: 'Community Care Centre', area: 'Central City', type: 'Emergency shelter', capacity: 'Sample listing' },
-    { name: 'Hope Winter Shelter', area: 'North District', type: 'Night shelter', capacity: 'Sample listing' },
-    { name: 'Warm Hearts Support Centre', area: 'South District', type: 'Community support', capacity: 'Sample listing' },
-  ]
+  const handleDonation = async (e) => {
+    e.preventDefault()
+    setDonationLoading(true)
+    setDonationMessage('')
+    setDonationError('')
+
+    try {
+      let tokenToUse = auth?.token
+      if (!tokenToUse) {
+        const guestSession = await getGuestDonorSession({
+          name: donation.name,
+          email: donation.email,
+        })
+        tokenToUse = guestSession.token
+      }
+
+      const res = await createDonation(
+        {
+          name: donation.name,
+          email: donation.email,
+          itemType: donation.item,
+          quantity: Number(donation.quantity),
+        },
+        tokenToUse
+      )
+
+      const created = res.donation
+      setDonationMessage(
+        `Thank you, ${created.donorName}! Donation ${created.donationId} for ${created.quantity} ${created.itemType} recorded (Status: ${created.status}).`
+      )
+      setDonation({ name: '', email: '', item: 'Blankets', quantity: 1 })
+      refreshImpact()
+    } catch (err) {
+      setDonationError(err.message || 'Failed to submit donation')
+    } finally {
+      setDonationLoading(false)
+    }
+  }
+
+  const handleVolunteer = async (e) => {
+    e.preventDefault()
+    setVolunteerLoading(true)
+    setVolunteerMessage('')
+    setVolunteerError('')
+
+    try {
+      const res = await registerVolunteer({
+        name: volunteer.name,
+        email: volunteer.email,
+        phone: volunteer.phone,
+        interest: volunteer.interest,
+      })
+
+      setVolunteerMessage(
+        `Thank you, ${res.volunteer.name}! You are registered as a WarmLink volunteer (ID: ${res.volunteer.userId}).`
+      )
+      setVolunteer({ name: '', email: '', phone: '', interest: 'Distribution of essentials' })
+      refreshImpact()
+    } catch (err) {
+      setVolunteerError(err.message || 'Failed to register volunteer')
+    } finally {
+      setVolunteerLoading(false)
+    }
+  }
+
+  const handleContact = async (e) => {
+    e.preventDefault()
+    setContactLoading(true)
+    setContactMessage('')
+    setContactError('')
+
+    try {
+      const res = await sendContactMessage(contact)
+      setContactMessage(
+        `Thank you! Your message has been received (Ref: ${res.contact.contactId}).`
+      )
+      setContact({ name: '', email: '', message: '' })
+    } catch (err) {
+      setContactError(err.message || 'Failed to send message')
+    } finally {
+      setContactLoading(false)
+    }
+  }
+
+  const handleViewShelterDetails = async (shelter) => {
+    setShelterDetailLoading(true)
+    setShelterDetailError('')
+    setSelectedShelterDetail({ shelter, requests: [] })
+    try {
+      const res = await fetchShelterDetails(shelter.shelterId)
+      setSelectedShelterDetail({
+        shelter: res.shelter || shelter,
+        requests: res.requests || [],
+      })
+    } catch (err) {
+      setShelterDetailError(err.message || 'Failed to load shelter details')
+    } finally {
+      setShelterDetailLoading(false)
+    }
+  }
 
   const stories = [
     { quote: 'Small acts of kindness can make a big difference.', name: 'A WarmLink volunteer' },
@@ -86,20 +288,46 @@ function App() {
         </div>
 
         <button className="login-btn" onClick={() => setLoginOpen(!loginOpen)}>
-          Login
+          {auth?.user ? `${auth.user.name} (${auth.user.role})` : 'Login'}
         </button>
       </nav>
 
       {loginOpen && (
         <div className="login-panel">
           <h3>Welcome to WarmLink</h3>
-          <p>Login interface preview</p>
-          <input type="email" placeholder="Email address" />
-          <input type="password" placeholder="Password" />
-          <button className="primary-btn" onClick={() => setLoginMessage('Login is a frontend demo only.')}>
-            Login
-          </button>
-          {loginMessage && <p className="demo-note">{loginMessage}</p>}
+          {auth?.user ? (
+            <div>
+              <p>
+                Signed in as <strong>{auth.user.name}</strong> ({auth.user.role})
+              </p>
+              <button className="secondary-btn" onClick={handleLogout}>
+                Logout
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleLogin}>
+              <p>Sign in with your WarmLink account</p>
+              <input
+                required
+                type="email"
+                placeholder="Email address"
+                value={loginForm.email}
+                onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })}
+              />
+              <input
+                required
+                type="password"
+                placeholder="Password"
+                value={loginForm.password}
+                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
+              />
+              <button className="primary-btn" type="submit" disabled={loginLoading}>
+                {loginLoading ? 'Signing in...' : 'Login'}
+              </button>
+            </form>
+          )}
+          {loginMessage && <p className="donation-success">{loginMessage}</p>}
+          {loginError && <p className="form-error">{loginError}</p>}
         </div>
       )}
 
@@ -169,31 +397,35 @@ function App() {
         {/* IMPACT */}
         <section className="impact-section" id="impact">
           <div className="section-heading">
-            <span className="eyebrow">OUR GOALS</span>
+            <span className="eyebrow">LIVE IMPACT</span>
             <h2>Every Act Creates <span>Impact</span></h2>
-            <p>These are illustrative demo figures showing how an impact dashboard could look.</p>
+            <p>
+              {impactLoading
+                ? 'Loading live community relief metrics...'
+                : 'Live WarmLink database metrics updated across donations, shelters and volunteers.'}
+            </p>
           </div>
 
           <div className="impact-cards">
             <article className="impact-card">
               <div className="impact-icon">🧥</div>
-              <h3>1,250+</h3>
-              <p>Warm items target</p>
+              <h3>{impact ? impact.totalDonatedItems.toLocaleString() : '—'}</h3>
+              <p>Warm items pledged ({impact ? impact.totalDonations : 0} donations)</p>
             </article>
             <article className="impact-card">
               <div className="impact-icon">🤝</div>
-              <h3>350+</h3>
-              <p>Volunteer target</p>
+              <h3>{impact ? impact.totalVolunteers.toLocaleString() : '—'}</h3>
+              <p>Registered volunteers</p>
             </article>
             <article className="impact-card">
               <div className="impact-icon">🏠</div>
-              <h3>25+</h3>
-              <p>Community partners target</p>
+              <h3>{impact ? impact.totalShelters.toLocaleString() : '—'}</h3>
+              <p>Partner shelters</p>
             </article>
             <article className="impact-card">
               <div className="impact-icon">❤️</div>
-              <h3>5,000+</h3>
-              <p>People to support</p>
+              <h3>{impact ? impact.totalDeliveredSupplies.toLocaleString() : '—'}</h3>
+              <p>Supplies delivered</p>
             </article>
           </div>
         </section>
@@ -247,12 +479,12 @@ function App() {
               onChange={(e) => setDonation({ ...donation, quantity: e.target.value })}
             />
 
-            <button className="primary-btn donation-submit" type="submit">
-              Submit Donation
+            <button className="primary-btn donation-submit" type="submit" disabled={donationLoading}>
+              {donationLoading ? 'Submitting Donation...' : 'Submit Donation'}
             </button>
 
             {donationMessage && <p className="donation-success">{donationMessage}</p>}
-            <p className="demo-note">Frontend demo only. No real donation is submitted or stored.</p>
+            {donationError && <p className="form-error">{donationError}</p>}
           </form>
         </section>
 
@@ -304,12 +536,12 @@ function App() {
               <option>Community awareness</option>
             </select>
 
-            <button className="primary-btn donation-submit" type="submit">
-              Register as Volunteer
+            <button className="primary-btn donation-submit" type="submit" disabled={volunteerLoading}>
+              {volunteerLoading ? 'Registering...' : 'Register as Volunteer'}
             </button>
 
             {volunteerMessage && <p className="donation-success">{volunteerMessage}</p>}
-            <p className="demo-note">Frontend demo only. Registration details are not saved to a database.</p>
+            {volunteerError && <p className="form-error">{volunteerError}</p>}
           </form>
         </section>
 
@@ -318,24 +550,78 @@ function App() {
           <div className="section-heading">
             <span className="eyebrow">FIND SUPPORT</span>
             <h2>Discover Nearby <span>Shelters</span></h2>
-            <p>Example shelter cards for the future shelter discovery feature.</p>
+            <p>Verified partner shelters and their active winter supply requirements.</p>
           </div>
+
+          {sheltersLoading && <p className="demo-note">Loading shelters from WarmLink...</p>}
+          {sheltersError && <p className="form-error">{sheltersError}</p>}
 
           <div className="shelter-cards">
             {shelters.map((shelter) => (
-              <article className="shelter-card" key={shelter.name}>
+              <article className="shelter-card" key={shelter.shelterId || shelter.name}>
                 <div className="shelter-icon">🏠</div>
                 <h3>{shelter.name}</h3>
                 <p>📍 {shelter.area}</p>
                 <p>{shelter.type}</p>
                 <span>{shelter.capacity}</span>
-                <button className="secondary-btn" onClick={() => alert('Shelter details are sample demo content.')}>
+                <button
+                  className="secondary-btn"
+                  onClick={() => handleViewShelterDetails(shelter)}
+                >
                   View Details
                 </button>
               </article>
             ))}
           </div>
-          <p className="demo-note">These are fictional sample listings, not verified shelter locations.</p>
+
+          {selectedShelterDetail && (
+            <div
+              className="shelter-detail-backdrop"
+              role="dialog"
+              aria-modal="true"
+              onClick={() => setSelectedShelterDetail(null)}
+            >
+              <div className="shelter-detail-modal" onClick={(e) => e.stopPropagation()}>
+                <h3>{selectedShelterDetail.shelter.name}</h3>
+                <p>📍 Area: {selectedShelterDetail.shelter.area}</p>
+                <p>🏠 Type: {selectedShelterDetail.shelter.type}</p>
+                <p>🛏️ Capacity: {selectedShelterDetail.shelter.capacity}</p>
+                {selectedShelterDetail.shelter.contactPhone && (
+                  <p>📞 Contact: {selectedShelterDetail.shelter.contactPhone}</p>
+                )}
+
+                <h4>Current Supply Requirements</h4>
+                {shelterDetailLoading && <p className="demo-note">Loading requirements...</p>}
+                {shelterDetailError && <p className="form-error">{shelterDetailError}</p>}
+
+                {!shelterDetailLoading && !shelterDetailError && (
+                  selectedShelterDetail.requests.length > 0 ? (
+                    <ul className="shelter-request-list">
+                      {selectedShelterDetail.requests.map((req) => (
+                        <li className="shelter-request-item" key={req.requestId}>
+                          <span>
+                            <strong>{req.itemType}</strong> — Needed: {req.remainingQuantity}/{req.requestedQuantity}
+                          </span>
+                          <span className="priority-badge">
+                            {req.priority} • {req.status}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="demo-note">No open supply requests at the moment.</p>
+                  )
+                )}
+
+                <button
+                  className="primary-btn"
+                  onClick={() => setSelectedShelterDetail(null)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* TESTIMONIALS */}
@@ -347,8 +633,8 @@ function App() {
           </div>
 
           <div className="testimonial-cards">
-            {stories.map((story) => (
-              <article className="testimonial-card" key={story.name}>
+            {stories.map((story, idx) => (
+              <article className="testimonial-card" key={`${story.name}-${idx}`}>
                 <div className="stars">★★★★★</div>
                 <p>“{story.quote}”</p>
                 <h3>{story.name}</h3>
@@ -362,7 +648,7 @@ function App() {
           <div className="section-heading">
             <span className="eyebrow">GET IN TOUCH</span>
             <h2>Let's Connect <span>Together</span></h2>
-            <p>Have a question or an idea? Send us a demo message.</p>
+            <p>Have a question or an idea? Send us a message.</p>
           </div>
 
           <form className="contact-form" onSubmit={handleContact}>
@@ -394,12 +680,12 @@ function App() {
               placeholder="Write your message..."
             />
 
-            <button className="primary-btn donation-submit" type="submit">
-              Send Message
+            <button className="primary-btn donation-submit" type="submit" disabled={contactLoading}>
+              {contactLoading ? 'Sending...' : 'Send Message'}
             </button>
 
             {contactMessage && <p className="donation-success">{contactMessage}</p>}
-            <p className="demo-note">Frontend demo only. Messages are not sent or stored.</p>
+            {contactError && <p className="form-error">{contactError}</p>}
           </form>
         </section>
       </main>
@@ -415,7 +701,7 @@ function App() {
           <a href="#volunteer">Volunteer</a>
           <a href="#contact">Contact</a>
         </div>
-        <p className="copyright">© 2026 WarmLink. Hackathon frontend demo.</p>
+        <p className="copyright">© 2026 WarmLink. Winter Relief & Volunteer Coordination Platform.</p>
       </footer>
     </div>
   )

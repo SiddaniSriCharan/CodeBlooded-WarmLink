@@ -1,0 +1,170 @@
+{
+  "info": {
+    "name": "WarmLink Winter Relief API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "End-to-end API collection for WarmLink (Donor -> Donation -> Shelter -> Request -> Match -> Volunteer Claim -> Pickup -> Delivery -> Dashboard)"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:4000" },
+    { "key": "adminToken", "value": "" },
+    { "key": "donorToken", "value": "" },
+    { "key": "shelterToken", "value": "" },
+    { "key": "volunteerToken", "value": "" },
+    { "key": "shelterId", "value": "" },
+    { "key": "donationId", "value": "" },
+    { "key": "requestId", "value": "" },
+    { "key": "assignmentId", "value": "" },
+    { "key": "volunteerId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health Check",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "2. Register Donor",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Aarav Sharma\",\n  \"email\": \"aarav@example.com\",\n  \"password\": \"WarmLink123!\",\n  \"role\": \"Donor\",\n  \"location\": \"Central City\"\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Create Donation (20 Blankets)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{donorToken}}" }
+        ],
+        "url": "{{baseUrl}}/donations",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"itemType\": \"Blankets\",\n  \"quantity\": 20,\n  \"description\": \"20 warm woollen blankets\",\n  \"pickupLocation\": \"Central City\"\n}"
+        }
+      }
+    },
+    {
+      "name": "4. Register Shelter User",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Shelter Coordinator\",\n  \"email\": \"shelter.coord@example.com\",\n  \"password\": \"WarmLink123!\",\n  \"role\": \"Shelter\",\n  \"location\": \"Central City\"\n}"
+        }
+      }
+    },
+    {
+      "name": "5. Register Shelter",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{shelterToken}}" }
+        ],
+        "url": "{{baseUrl}}/shelters",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Central Relief Shelter\",\n  \"area\": \"Central City\",\n  \"type\": \"Emergency shelter\",\n  \"capacity\": \"100 beds\"\n}"
+        }
+      }
+    },
+    {
+      "name": "6. Create Shelter Request (15 Blankets)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{shelterToken}}" }
+        ],
+        "url": "{{baseUrl}}/requests",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"shelterId\": \"{{shelterId}}\",\n  \"itemType\": \"Blankets\",\n  \"requestedQuantity\": 15,\n  \"priority\": \"HIGH\",\n  \"location\": \"Central City\"\n}"
+        }
+      }
+    },
+    {
+      "name": "7. Preview Matches",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/matches"
+      }
+    },
+    {
+      "name": "8. Generate & Commit Matches",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/matches",
+        "body": { "mode": "raw", "raw": "{}" }
+      }
+    },
+    {
+      "name": "9. Register Volunteer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/volunteers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Priya Nair\",\n  \"email\": \"priya@example.com\",\n  \"phone\": \"+91-9876543210\",\n  \"interest\": \"Distribution of essentials\",\n  \"password\": \"WarmLink123!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "10. Claim Assignment",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{volunteerToken}}" }
+        ],
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}/claim",
+        "body": { "mode": "raw", "raw": "{}" }
+      }
+    },
+    {
+      "name": "11. Update Status -> PICKED_UP",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{volunteerToken}}" }
+        ],
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}/status",
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"PICKED_UP\"\n}" }
+      }
+    },
+    {
+      "name": "12. Update Status -> DELIVERED",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{volunteerToken}}" }
+        ],
+        "url": "{{baseUrl}}/assignments/{{assignmentId}}/status",
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"DELIVERED\"\n}" }
+      }
+    },
+    {
+      "name": "13. Admin Dashboard Stats",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/dashboard/stats"
+      }
+    }
+  ]
+}
