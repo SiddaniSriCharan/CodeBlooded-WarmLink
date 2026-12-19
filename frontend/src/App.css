@@ -1206,3 +1206,222 @@ button {
     padding: 24px 18px;
   }
 }
+
+/* HERO VISUAL & WINTER IMPACT CARD */
+.hero-visual {
+  position: relative;
+  flex: 0 0 32%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero-glow {
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(107, 185, 236, 0.22) 0%, rgba(16, 43, 75, 0.08) 55%, transparent 75%);
+  filter: blur(24px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hero-visual .hero-card {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.38), 0 0 32px rgba(107, 185, 236, 0.12);
+}
+
+.hero-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin: 4px 0;
+}
+
+.hero-impact-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 8px;
+  border-radius: 12px;
+  background: rgba(142, 220, 255, 0.06);
+  border: 1px solid rgba(190, 230, 255, 0.1);
+}
+
+.hero-impact-stat strong {
+  font-size: 20px;
+  font-weight: 800;
+  color: #b5eaff;
+  line-height: 1.2;
+}
+
+.hero-impact-stat span {
+  font-size: 11px;
+  letter-spacing: 0.8px;
+  color: #9bb8d3;
+  margin-top: 2px;
+  text-transform: uppercase;
+}
+
+.hero-card-tagline {
+  color: var(--accent-cyan, #8edcff);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.8px;
+}
+
+/* HOW WARMLINK WORKS */
+.how-it-works-section,
+.available-donations-section {
+  position: relative;
+  z-index: 20;
+  width: min(var(--container-max, 1200px), 92%);
+  margin: 0 auto;
+  padding: 72px 0;
+}
+
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.step-card {
+  padding: 26px 22px;
+  border-radius: 16px;
+  background: rgba(9, 24, 46, 0.6);
+  border: 1px solid rgba(190, 230, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.step-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(142, 220, 255, 0.35);
+}
+
+.step-num {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  color: #8edcff;
+  margin-bottom: 10px;
+}
+
+.step-card h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #f4f9ff;
+}
+
+.step-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #b4c5d8;
+}
+
+/* AVAILABLE WINTER DONATIONS */
+.donations-showcase-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.donation-showcase-card {
+  padding: 24px;
+  border-radius: 16px;
+  background: rgba(9, 24, 46, 0.65);
+  border: 1px solid rgba(190, 230, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.donation-showcase-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(142, 220, 255, 0.38);
+}
+
+.donation-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.donation-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(142, 220, 255, 0.14);
+  color: #9cddff;
+  border: 1px solid rgba(142, 220, 255, 0.25);
+}
+
+.donation-qty {
+  font-size: 13px;
+  font-weight: 700;
+  color: #eaf8ff;
+}
+
+.donation-showcase-card h3 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  color: #f4f9ff;
+}
+
+.donation-loc {
+  margin: 0;
+  font-size: 13.5px;
+  color: #b4c5d8;
+}
+
+.donation-card-actions {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.section-status-msg {
+  text-align: center;
+  color: #b4c5d8;
+}
+
+.empty-state-card {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 32px;
+  text-align: center;
+  border-radius: 16px;
+  background: rgba(9, 24, 46, 0.6);
+  border: 1px solid rgba(190, 230, 255, 0.14);
+}
+
+.empty-state-card p {
+  margin: 0 0 18px;
+  color: #b4c5d8;
+}
+
+@media (max-width: 1000px) {
+  .steps-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .donations-showcase-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .steps-grid,
+  .donations-showcase-grid {
+    grid-template-columns: 1fr;
+  }
+}

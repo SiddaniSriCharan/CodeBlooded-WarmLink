@@ -5,6 +5,7 @@ import './App.css'
 import Snowfall from './Snowfall'
 import {
   createDonation,
+  fetchDonations,
   fetchPublicImpact,
   fetchShelterDetails,
   fetchShelters,
@@ -67,6 +68,8 @@ function HomePage() {
 
   const [impact, setImpact] = useState(null)
   const [impactLoading, setImpactLoading] = useState(true)
+  const [availableDonations, setAvailableDonations] = useState([])
+  const [donationsLoading, setDonationsLoading] = useState(true)
 
   const refreshImpact = async () => {
     try {
@@ -84,9 +87,10 @@ function HomePage() {
 
     async function loadInitialData() {
       try {
-        const [sheltersRes, impactRes] = await Promise.allSettled([
+        const [sheltersRes, impactRes, donationsRes] = await Promise.allSettled([
           fetchShelters(),
           fetchPublicImpact(),
+          fetchDonations({ status: 'AVAILABLE' }),
         ])
 
         if (!active) return
@@ -101,10 +105,15 @@ function HomePage() {
         if (impactRes.status === 'fulfilled' && impactRes.value?.impact) {
           setImpact(impactRes.value.impact)
         }
+
+        if (donationsRes.status === 'fulfilled') {
+          setAvailableDonations(donationsRes.value.donations || [])
+        }
       } finally {
         if (active) {
           setSheltersLoading(false)
           setImpactLoading(false)
+          setDonationsLoading(false)
         }
       }
     }
@@ -295,12 +304,34 @@ function HomePage() {
             </div>
           </div>
 
-          <div className="hero-card">
-            <div className="card-icon">❄</div>
-            <h2>Warmth for All</h2>
-            <p>A little kindness can change someone's winter.</p>
-            <div className="card-line"></div>
-            <span>CARE • SHARE • CONNECT</span>
+          <div className="hero-visual">
+            <div className="hero-glow" aria-hidden="true"></div>
+            <div className="hero-card">
+              <div className="card-icon">❄</div>
+              <h2>Warmth for All</h2>
+              <p>Live winter relief impact across our community.</p>
+              <div className="card-line"></div>
+              <div className="hero-impact-grid">
+                <div className="hero-impact-stat">
+                  <strong>{impactLoading ? '—' : (impact?.totalDonations ?? 0)}</strong>
+                  <span>Donations</span>
+                </div>
+                <div className="hero-impact-stat">
+                  <strong>{impactLoading ? '—' : (impact?.totalVolunteers ?? 0)}</strong>
+                  <span>Volunteers</span>
+                </div>
+                <div className="hero-impact-stat">
+                  <strong>{impactLoading ? '—' : (impact?.totalShelters ?? 0)}</strong>
+                  <span>Shelters</span>
+                </div>
+                <div className="hero-impact-stat">
+                  <strong>{impactLoading ? '—' : (impact?.totalDeliveredSupplies ?? 0)}</strong>
+                  <span>Delivered</span>
+                </div>
+              </div>
+              <div className="card-line"></div>
+              <span className="hero-card-tagline">CARE • SHARE • CONNECT</span>
+            </div>
           </div>
         </section>
 
@@ -334,6 +365,79 @@ function HomePage() {
               <p>Build a world where nobody has to face difficult winters alone.</p>
             </article>
           </div>
+        </section>
+
+        {/* HOW WARMLINK WORKS */}
+        <section className="how-it-works-section" id="how-it-works">
+          <div className="section-heading">
+            <span className="eyebrow">HOW IT WORKS</span>
+            <h2>From Kindness to <span>Warmth</span></h2>
+            <p>Four simple steps to get essential winter supplies to people who need them most.</p>
+          </div>
+
+          <div className="steps-grid">
+            <article className="step-card">
+              <span className="step-num">01</span>
+              <h3>Donate</h3>
+              <p>Share blankets, winter jackets, sweaters, or socks in minutes.</p>
+            </article>
+            <article className="step-card">
+              <span className="step-num">02</span>
+              <h3>Match</h3>
+              <p>Our smart matching pairs donations with urgent shelter requests.</p>
+            </article>
+            <article className="step-card">
+              <span className="step-num">03</span>
+              <h3>Deliver</h3>
+              <p>Verified volunteers claim pickups and deliver directly to shelters.</p>
+            </article>
+            <article className="step-card">
+              <span className="step-num">04</span>
+              <h3>Create Impact</h3>
+              <p>Track every delivery in real time and see lives warmed.</p>
+            </article>
+          </div>
+        </section>
+
+        {/* AVAILABLE WINTER DONATIONS */}
+        <section className="available-donations-section" id="available-donations">
+          <div className="section-heading">
+            <span className="eyebrow">LIVE INVENTORY</span>
+            <h2>Available Winter <span>Donations</span></h2>
+            <p>Real-time winter essentials ready for shelter matching and volunteer pickup.</p>
+          </div>
+
+          {donationsLoading ? (
+            <p className="section-status-msg">Loading available donations...</p>
+          ) : availableDonations.length === 0 ? (
+            <div className="empty-state-card">
+              <p>No unreserved donations available right now. Be the first to contribute!</p>
+              <button className="primary-btn" onClick={() => scrollTo('donate')}>
+                Donate Winter Items
+              </button>
+            </div>
+          ) : (
+            <div className="donations-showcase-grid">
+              {availableDonations.slice(0, 6).map((item) => (
+                <article className="donation-showcase-card" key={item.donationId}>
+                  <div className="donation-card-top">
+                    <span className="donation-badge">{item.status}</span>
+                    <span className="donation-qty">{item.availableQuantity} units</span>
+                  </div>
+                  <h3>{item.itemType}</h3>
+                  <p className="donation-loc">📍 {item.pickupLocation || 'Community Drop-off'}</p>
+                  <div className="donation-card-actions">
+                    <button
+                      className="secondary-btn nav-compact-btn"
+                      onClick={() => navigate(auth?.user ? getDashboardPathForRole(auth.user.role) : '/signin')}
+                    >
+                      {auth?.user?.role === 'Volunteer' ? 'Claim Pickup' : 'View Details'}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* IMPACT */}
