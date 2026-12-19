@@ -124,6 +124,25 @@ def _eval_condition(
     return True
 
 
+def _resolve_operand(
+    token: str,
+    item: Dict[str, Any],
+    names: Dict[str, str],
+    values: Dict[str, Any],
+) -> Any:
+    t = token.strip()
+    if_not_exists_match = re.match(r"^if_not_exists\(([^,]+),\s*([^)]+)\)$", t)
+    if if_not_exists_match:
+        attr = _resolve_attr(if_not_exists_match.group(1), names)
+        if attr in item and item[attr] is not None:
+            return item[attr]
+        return _resolve_val(if_not_exists_match.group(2), values)
+    if t in values:
+        return values[t]
+    attr = _resolve_attr(t, names)
+    return item.get(attr)
+
+
 def _apply_update(
     existing: Optional[Dict[str, Any]],
     key: Dict[str, str],
@@ -136,21 +155,21 @@ def _apply_update(
     item = copy.deepcopy(existing) if existing else copy.deepcopy(key)
     set_match = re.search(r"SET\s+(.+?)(?:\s+REMOVE|\s+ADD|$)", update_expr, re.IGNORECASE)
     if set_match:
-        assignments = [s.strip() for s in set_match.group(1).split(",") if s.strip()]
+        assignments = _split_top_level(set_match.group(1), ",")
         for assignment in assignments:
             lhs_raw, rhs_raw = [s.strip() for s in assignment.split("=", 1)]
             attr = _resolve_attr(lhs_raw, names)
 
-            add_match = re.match(r"^([^\s+]+)\s*\+\s*(.+)$", rhs_raw)
-            sub_match = re.match(r"^([^\s-]+)\s*-\s*(.+)$", rhs_raw)
+            add_match = re.match(r"^(.+?)\s*\+\s*(.+)$", rhs_raw)
+            sub_match = re.match(r"^(.+?)\s*-\s*(.+)$", rhs_raw)
             if add_match:
-                base_attr = _resolve_attr(add_match.group(1), names)
+                base_val = _resolve_operand(add_match.group(1), item, names, values) or 0
                 delta = _resolve_val(add_match.group(2), values)
-                item[attr] = (item.get(base_attr) or 0) + delta
+                item[attr] = base_val + delta
             elif sub_match:
-                base_attr = _resolve_attr(sub_match.group(1), names)
+                base_val = _resolve_operand(sub_match.group(1), item, names, values) or 0
                 delta = _resolve_val(sub_match.group(2), values)
-                item[attr] = (item.get(base_attr) or 0) - delta
+                item[attr] = base_val - delta
             else:
                 item[attr] = _resolve_val(rhs_raw, values)
     return item

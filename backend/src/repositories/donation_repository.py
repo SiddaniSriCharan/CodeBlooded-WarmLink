@@ -36,6 +36,7 @@ def create_donation(
         "quantity": quantity,
         "availableQuantity": quantity,
         "reservedQuantity": 0,
+        "pickedUpQuantity": 0,
         "deliveredQuantity": 0,
         "description": description,
         "pickupLocation": pickup_location,

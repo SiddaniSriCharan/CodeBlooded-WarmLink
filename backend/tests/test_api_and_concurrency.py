@@ -195,6 +195,213 @@ class WarmLinkPythonBackendTests(unittest.TestCase):
         codes = sorted([r[0] for r in results])
         self.assertEqual(codes, [201, 409])
 
+    def test_multi_assignment_partial_pickup_and_full_delivery(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "d3@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "s3@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "Sh3", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        don_id = don["donation"]["donationId"]
+        self.assertEqual(don["donation"]["pickedUpQuantity"], 0)
+
+        _, req1 = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 5
+        }, token=sh_u["token"])
+        _, req2 = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 5
+        }, token=sh_u["token"])
+
+        _, m1 = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req1["request"]["requestId"], "quantity": 5
+        }, token=sh_u["token"])
+        _, m2 = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req2["request"]["requestId"], "quantity": 5
+        }, token=sh_u["token"])
+        asg1_id = m1["assignments"][0]["assignmentId"]
+        asg2_id = m2["assignments"][0]["assignmentId"]
+
+        _, v1 = invoke("POST", "/volunteers", {"name": "V1", "email": "v1m@ex.com", "phone": "111"})
+        _, v2 = invoke("POST", "/volunteers", {"name": "V2", "email": "v2m@ex.com", "phone": "222"})
+
+        # First assignment claimed and picked up -> donation stays RESERVED
+        invoke("POST", f"/assignments/{asg1_id}/claim", {}, token=v1["token"])
+        c, _ = invoke("PATCH", f"/assignments/{asg1_id}/status", {"status": "PICKED_UP"}, token=v1["token"])
+        self.assertEqual(c, 200)
+
+        _, don_after_p1 = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after_p1["donation"]["status"], "RESERVED")
+        self.assertEqual(don_after_p1["donation"]["pickedUpQuantity"], 5)
+
+        _, reserved_list = invoke("GET", "/donations", qs={"status": "RESERVED"})
+        self.assertEqual(len(reserved_list["donations"]), 1)
+        _, picked_list = invoke("GET", "/donations", qs={"status": "PICKED_UP"})
+        self.assertEqual(len(picked_list["donations"]), 0)
+
+        # Second assignment claimed and picked up -> donation transitions to PICKED_UP
+        invoke("POST", f"/assignments/{asg2_id}/claim", {}, token=v2["token"])
+        c, _ = invoke("PATCH", f"/assignments/{asg2_id}/status", {"status": "PICKED_UP"}, token=v2["token"])
+        self.assertEqual(c, 200)
+
+        _, don_after_p2 = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after_p2["donation"]["status"], "PICKED_UP")
+        self.assertEqual(don_after_p2["donation"]["pickedUpQuantity"], 10)
+
+        # First delivery -> donation stays PICKED_UP; second delivery -> DELIVERED
+        invoke("PATCH", f"/assignments/{asg1_id}/status", {"status": "DELIVERED"}, token=v1["token"])
+        _, don_after_d1 = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after_d1["donation"]["status"], "PICKED_UP")
+        self.assertEqual(don_after_d1["donation"]["deliveredQuantity"], 5)
+
+        invoke("PATCH", f"/assignments/{asg2_id}/status", {"status": "DELIVERED"}, token=v2["token"])
+        _, don_after_d2 = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after_d2["donation"]["status"], "DELIVERED")
+        self.assertEqual(don_after_d2["donation"]["deliveredQuantity"], 10)
+
+    def test_partial_reservation_pickup_and_delivery_keeps_partially_reserved(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "d4@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "s4@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "Sh4", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        don_id = don["donation"]["donationId"]
+
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 4
+        }, token=sh_u["token"])
+        _, m = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req["request"]["requestId"], "quantity": 4
+        }, token=sh_u["token"])
+        asg_id = m["assignments"][0]["assignmentId"]
+
+        _, vol = invoke("POST", "/volunteers", {"name": "V", "email": "vp@ex.com", "phone": "333"})
+        invoke("POST", f"/assignments/{asg_id}/claim", {}, token=vol["token"])
+        invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=vol["token"])
+
+        _, don_picked = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_picked["donation"]["status"], "PARTIALLY_RESERVED")
+        self.assertEqual(don_picked["donation"]["pickedUpQuantity"], 4)
+
+        invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "DELIVERED"}, token=vol["token"])
+        _, don_delivered = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_delivered["donation"]["status"], "PARTIALLY_RESERVED")
+        self.assertEqual(don_delivered["donation"]["deliveredQuantity"], 4)
+        self.assertEqual(don_delivered["donation"]["availableQuantity"], 6)
+
+    def test_concurrent_pickup_updates_do_not_double_increment_picked_up_quantity(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "d5@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "s5@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "Sh5", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        don_id = don["donation"]["donationId"]
+
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 10
+        }, token=sh_u["token"])
+        _, m = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req["request"]["requestId"], "quantity": 10
+        }, token=sh_u["token"])
+        asg_id = m["assignments"][0]["assignmentId"]
+
+        _, vol = invoke("POST", "/volunteers", {"name": "V", "email": "vc@ex.com", "phone": "444"})
+        invoke("POST", f"/assignments/{asg_id}/claim", {}, token=vol["token"])
+
+        def attempt_pickup(_):
+            return invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=vol["token"])
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(attempt_pickup, [1, 2]))
+
+        codes = sorted([r[0] for r in results])
+        self.assertEqual(codes, [200, 409])
+
+        _, don_after = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after["donation"]["pickedUpQuantity"], 10)
+        self.assertEqual(don_after["donation"]["status"], "PICKED_UP")
+
+    def test_concurrent_sibling_pickup_updates_correctly_transition_donation(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "d6@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "s6@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "Sh6", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        don_id = don["donation"]["donationId"]
+
+        _, req1 = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 5
+        }, token=sh_u["token"])
+        _, req2 = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 5
+        }, token=sh_u["token"])
+
+        _, m1 = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req1["request"]["requestId"], "quantity": 5
+        }, token=sh_u["token"])
+        _, m2 = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req2["request"]["requestId"], "quantity": 5
+        }, token=sh_u["token"])
+        asg1_id = m1["assignments"][0]["assignmentId"]
+        asg2_id = m2["assignments"][0]["assignmentId"]
+
+        _, v1 = invoke("POST", "/volunteers", {"name": "V1", "email": "vs1@ex.com", "phone": "555"})
+        _, v2 = invoke("POST", "/volunteers", {"name": "V2", "email": "vs2@ex.com", "phone": "666"})
+        invoke("POST", f"/assignments/{asg1_id}/claim", {}, token=v1["token"])
+        invoke("POST", f"/assignments/{asg2_id}/claim", {}, token=v2["token"])
+
+        def do_pickup(pair):
+            aid, tok = pair
+            return invoke("PATCH", f"/assignments/{aid}/status", {"status": "PICKED_UP"}, token=tok)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(do_pickup, [(asg1_id, v1["token"]), (asg2_id, v2["token"])]))
+
+        self.assertEqual([r[0] for r in results], [200, 200])
+
+        _, don_after = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after["donation"]["pickedUpQuantity"], 10)
+        self.assertEqual(don_after["donation"]["status"], "PICKED_UP")
+
+    def test_concurrent_sibling_delivery_updates_correctly_transition_donation_and_request(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "d7@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "s7@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "Sh7", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        don_id = don["donation"]["donationId"]
+
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 10
+        }, token=sh_u["token"])
+        req_id = req["request"]["requestId"]
+
+        _, m1 = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req_id, "quantity": 5
+        }, token=sh_u["token"])
+        _, m2 = invoke("POST", "/matches", {
+            "donationId": don_id, "requestId": req_id, "quantity": 5
+        }, token=sh_u["token"])
+        asg1_id = m1["assignments"][0]["assignmentId"]
+        asg2_id = m2["assignments"][0]["assignmentId"]
+
+        _, v1 = invoke("POST", "/volunteers", {"name": "V1", "email": "vd1@ex.com", "phone": "777"})
+        _, v2 = invoke("POST", "/volunteers", {"name": "V2", "email": "vd2@ex.com", "phone": "888"})
+        invoke("POST", f"/assignments/{asg1_id}/claim", {}, token=v1["token"])
+        invoke("POST", f"/assignments/{asg2_id}/claim", {}, token=v2["token"])
+        invoke("PATCH", f"/assignments/{asg1_id}/status", {"status": "PICKED_UP"}, token=v1["token"])
+        invoke("PATCH", f"/assignments/{asg2_id}/status", {"status": "PICKED_UP"}, token=v2["token"])
+
+        def do_deliver(pair):
+            aid, tok = pair
+            return invoke("PATCH", f"/assignments/{aid}/status", {"status": "DELIVERED"}, token=tok)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(do_deliver, [(asg1_id, v1["token"]), (asg2_id, v2["token"])]))
+
+        self.assertEqual([r[0] for r in results], [200, 200])
+
+        _, don_after = invoke("GET", f"/donations/{don_id}")
+        self.assertEqual(don_after["donation"]["deliveredQuantity"], 10)
+        self.assertEqual(don_after["donation"]["status"], "DELIVERED")
+
+        _, req_after = invoke("GET", f"/requests/{req_id}")
+        self.assertEqual(req_after["request"]["fulfilledQuantity"], 10)
+        self.assertEqual(req_after["request"]["status"], "FULFILLED")
+
 
 if __name__ == "__main__":
     unittest.main()
