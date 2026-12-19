@@ -38,8 +38,15 @@ def score_match_candidate(
     request: Dict[str, Any],
     shelter: Optional[Dict[str, Any]] = None,
 ) -> Optional[Dict[str, Any]]:
-    donation_item = normalize_item_type(donation["itemType"])
-    request_item = normalize_item_type(request["itemType"])
+    raw_don_item = donation.get("itemType")
+    raw_req_item = request.get("itemType")
+    if not isinstance(raw_don_item, str) or not raw_don_item.strip():
+        return None
+    if not isinstance(raw_req_item, str) or not raw_req_item.strip():
+        return None
+
+    donation_item = normalize_item_type(raw_don_item)
+    request_item = normalize_item_type(raw_req_item)
     if donation_item.lower() != request_item.lower():
         return None
 
@@ -91,7 +98,7 @@ def preview_matches() -> List[Dict[str, Any]]:
     proposed_matches: List[Dict[str, Any]] = []
 
     for req in open_requests:
-        shelter = shelters_by_id.get(req["shelterId"])
+        shelter = shelters_by_id.get(req.get("shelterId", ""))
         while req["workingRemaining"] > 0:
             best_candidate = None
             for don in working_donations:
@@ -115,11 +122,11 @@ def preview_matches() -> List[Dict[str, Any]]:
                 {
                     "donationId": don["donationId"],
                     "requestId": req["requestId"],
-                    "shelterId": req["shelterId"],
+                    "shelterId": req.get("shelterId", ""),
                     "shelterName": req.get("shelterName") or (shelter or {}).get("name") or "Shelter",
-                    "itemType": don["itemType"],
+                    "itemType": don.get("itemType", ""),
                     "allocatedQuantity": alloc_qty,
-                    "priority": req["priority"],
+                    "priority": req.get("priority", "MEDIUM"),
                     "pickupLocation": don.get("pickupLocation") or "Donor location",
                     "dropoffLocation": best_candidate["dropoffLocation"] or "Shelter location",
                     "score": best_candidate["score"],
@@ -187,14 +194,14 @@ def commit_match_assignment(
         "entityType": "ASSIGNMENT",
         "assignmentId": assignment_id,
         "donationId": donation["donationId"],
-        "donorId": donation["donorId"],
+        "donorId": donation.get("donorId", ""),
         "donorName": donation.get("donorName", "Donor"),
         "requestId": request["requestId"],
-        "shelterId": request["shelterId"],
+        "shelterId": request.get("shelterId", ""),
         "shelterName": request.get("shelterName", "Shelter"),
         "itemType": donation["itemType"],
         "allocatedQuantity": alloc_qty,
-        "priority": request["priority"],
+        "priority": request.get("priority", "MEDIUM"),
         "pickupLocation": donation.get("pickupLocation") or "Donor location",
         "dropoffLocation": request.get("location") or "Shelter location",
         "status": "AVAILABLE",

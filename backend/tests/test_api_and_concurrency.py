@@ -402,6 +402,216 @@ class WarmLinkPythonBackendTests(unittest.TestCase):
         self.assertEqual(req_after["request"]["fulfilledQuantity"], 10)
         self.assertEqual(req_after["request"]["status"], "FULFILLED")
 
+    def test_matching_priority_ordering_under_scarcity(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dp@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "sp@ex.com", "role": "Shelter"})
+        _, admin = invoke("POST", "/users", {"name": "A", "email": "ap@ex.com", "role": "Admin"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShP", "area": "Delhi"}, token=sh_u["token"])
+        sh_id = sh["shelter"]["shelterId"]
+
+        invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        _, req_low = invoke("POST", "/requests", {
+            "shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 10, "priority": "LOW"
+        }, token=sh_u["token"])
+        _, req_med = invoke("POST", "/requests", {
+            "shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 10, "priority": "MEDIUM"
+        }, token=sh_u["token"])
+        _, req_crit = invoke("POST", "/requests", {
+            "shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 10, "priority": "CRITICAL"
+        }, token=sh_u["token"])
+
+        c, prev = invoke("GET", "/matches", token=admin["token"])
+        self.assertEqual(c, 200)
+        self.assertEqual(prev["count"], 1)
+        self.assertEqual(prev["matches"][0]["requestId"], req_crit["request"]["requestId"])
+        self.assertEqual(prev["matches"][0]["allocatedQuantity"], 10)
+
+        c, committed = invoke("POST", "/matches", {}, token=admin["token"])
+        self.assertEqual(c, 201)
+        self.assertEqual(committed["assignments"][0]["requestId"], req_crit["request"]["requestId"])
+
+        _, low_after = invoke("GET", f"/requests/{req_low['request']['requestId']}")
+        _, med_after = invoke("GET", f"/requests/{req_med['request']['requestId']}")
+        self.assertEqual(low_after["request"]["status"], "OPEN")
+        self.assertEqual(med_after["request"]["status"], "OPEN")
+
+    def test_matching_location_scoring_preference(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dl@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "sl@ex.com", "role": "Shelter"})
+        _, admin = invoke("POST", "/users", {"name": "A", "email": "al@ex.com", "role": "Admin"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShL", "area": "North Delhi"}, token=sh_u["token"])
+        sh_id = sh["shelter"]["shelterId"]
+
+        _, d_diff = invoke("POST", "/donations", {
+            "itemType": "Blankets", "quantity": 10, "pickupLocation": "Mumbai"
+        }, token=donor["token"])
+        _, d_near = invoke("POST", "/donations", {
+            "itemType": "Blankets", "quantity": 10, "pickupLocation": "South Delhi"
+        }, token=donor["token"])
+        _, d_exact = invoke("POST", "/donations", {
+            "itemType": "Blankets", "quantity": 10, "pickupLocation": "North Delhi"
+        }, token=donor["token"])
+
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 25,
+            "priority": "HIGH", "location": "North Delhi"
+        }, token=sh_u["token"])
+
+        c, prev = invoke("GET", "/matches", token=admin["token"])
+        self.assertEqual(c, 200)
+        self.assertEqual(prev["count"], 3)
+        self.assertEqual(prev["matches"][0]["donationId"], d_exact["donation"]["donationId"])
+        self.assertEqual(prev["matches"][1]["donationId"], d_near["donation"]["donationId"])
+        self.assertEqual(prev["matches"][2]["donationId"], d_diff["donation"]["donationId"])
+        self.assertGreater(prev["matches"][0]["score"], prev["matches"][1]["score"])
+        self.assertGreater(prev["matches"][1]["score"], prev["matches"][2]["score"])
+        self.assertEqual(req["request"]["requestId"], prev["matches"][0]["requestId"])
+
+    def test_matching_item_type_aliases_and_mismatch_error(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "da@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "sa@ex.com", "role": "Shelter"})
+        _, admin = invoke("POST", "/users", {"name": "A", "email": "aa@ex.com", "role": "Admin"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShA", "area": "Delhi"}, token=sh_u["token"])
+        sh_id = sh["shelter"]["shelterId"]
+
+        _, d_coat = invoke("POST", "/donations", {
+            "itemType": "coat", "quantity": 10, "pickupLocation": "Delhi"
+        }, token=donor["token"])
+        _, d_sweater = invoke("POST", "/donations", {
+            "itemType": "Sweaters", "quantity": 10, "pickupLocation": "Delhi"
+        }, token=donor["token"])
+        _, req_jacket = invoke("POST", "/requests", {
+            "shelterId": sh_id, "itemType": "jackets", "requestedQuantity": 10, "priority": "HIGH"
+        }, token=sh_u["token"])
+
+        c, prev = invoke("GET", "/matches", token=admin["token"])
+        self.assertEqual(c, 200)
+        self.assertEqual(prev["count"], 1)
+        self.assertEqual(prev["matches"][0]["donationId"], d_coat["donation"]["donationId"])
+        self.assertEqual(prev["matches"][0]["itemType"], "Winter Jackets")
+
+        c, mismatch = invoke("POST", "/matches", {
+            "donationId": d_sweater["donation"]["donationId"],
+            "requestId": req_jacket["request"]["requestId"],
+            "quantity": 5,
+        }, token=admin["token"])
+        self.assertEqual(c, 400)
+        self.assertFalse(mismatch["success"])
+
+    def test_matching_multi_donation_fulfillment_for_single_request(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dm@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "sm@ex.com", "role": "Shelter"})
+        _, admin = invoke("POST", "/users", {"name": "A", "email": "am@ex.com", "role": "Admin"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShM", "area": "Delhi"}, token=sh_u["token"])
+
+        invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 12}, token=donor["token"])
+        invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 18}, token=donor["token"])
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 25
+        }, token=sh_u["token"])
+        req_id = req["request"]["requestId"]
+
+        c, committed = invoke("POST", "/matches", {}, token=admin["token"])
+        self.assertEqual(c, 201)
+        self.assertEqual(committed["count"], 2)
+        total_alloc = sum(a["allocatedQuantity"] for a in committed["assignments"])
+        self.assertEqual(total_alloc, 25)
+
+        _, req_after = invoke("GET", f"/requests/{req_id}")
+        self.assertEqual(req_after["request"]["remainingQuantity"], 0)
+        self.assertEqual(req_after["request"]["matchedQuantity"], 25)
+        self.assertEqual(req_after["request"]["status"], "MATCHED")
+
+    def test_matching_rbac_enforcement(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dr@ex.com", "role": "Donor"})
+        _, vol = invoke("POST", "/volunteers", {"name": "V", "email": "vr@ex.com", "phone": "999"})
+
+        c, _ = invoke("GET", "/matches")
+        self.assertEqual(c, 401)
+
+        c, _ = invoke("POST", "/matches", {}, token=donor["token"])
+        self.assertEqual(c, 403)
+
+        c, _ = invoke("POST", "/matches", {}, token=vol["token"])
+        self.assertEqual(c, 403)
+
+    def test_matching_validation_zero_negative_and_insufficient_stock(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dv@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "sv@ex.com", "role": "Shelter"})
+        _, admin = invoke("POST", "/users", {"name": "A", "email": "av@ex.com", "role": "Admin"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShV", "area": "Delhi"}, token=sh_u["token"])
+        sh_id = sh["shelter"]["shelterId"]
+
+        # Zero / negative donation and request quantities rejected with 400
+        self.assertEqual(invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 0}, token=donor["token"])[0], 400)
+        self.assertEqual(invoke("POST", "/donations", {"itemType": "Blankets", "quantity": -5}, token=donor["token"])[0], 400)
+        self.assertEqual(invoke("POST", "/donations", {"itemType": "   ", "quantity": 5}, token=donor["token"])[0], 400)
+        self.assertEqual(invoke("POST", "/requests", {"shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 0}, token=sh_u["token"])[0], 400)
+        self.assertEqual(invoke("POST", "/requests", {"shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": -2}, token=sh_u["token"])[0], 400)
+
+        # Insufficient stock on explicit match returns 409; zero quantity on match returns 400
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 5}, token=donor["token"])
+        _, req = invoke("POST", "/requests", {"shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 10}, token=sh_u["token"])
+        self.assertEqual(invoke("POST", "/matches", {
+            "donationId": don["donation"]["donationId"],
+            "requestId": req["request"]["requestId"],
+            "quantity": 0,
+        }, token=admin["token"])[0], 400)
+        self.assertEqual(invoke("POST", "/matches", {
+            "donationId": don["donation"]["donationId"],
+            "requestId": req["request"]["requestId"],
+            "quantity": 8,
+        }, token=admin["token"])[0], 409)
+
+    def test_matching_empty_locations_repeated_match_and_missing_fields(self):
+        from src.config.env import get_config
+        from src.db.client import get_doc_client
+        from src.db.keys import Keys
+
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "de@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "se@ex.com", "role": "Shelter"})
+        _, admin = invoke("POST", "/users", {"name": "A", "email": "ae@ex.com", "role": "Admin"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShE", "area": "Delhi"}, token=sh_u["token"])
+        sh_id = sh["shelter"]["shelterId"]
+
+        # Empty pickupLocation and fallback location still match cleanly
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 5, "pickupLocation": ""}, token=donor["token"])
+        _, req = invoke("POST", "/requests", {"shelterId": sh_id, "itemType": "Blankets", "requestedQuantity": 5}, token=sh_u["token"])
+
+        # Inject a malformed donation missing itemType to ensure preview_matches skips it safely
+        cfg = get_config()
+        doc = get_doc_client()
+        doc.put_item(
+            TableName=cfg.table_name,
+            Item={
+                **Keys.donation("don_malformed"),
+                **Keys.donation_list_gsi("AVAILABLE", "2026-01-01T00:00:00Z", "don_malformed"),
+                "donationId": "don_malformed",
+                "availableQuantity": 5,
+                "status": "AVAILABLE",
+            },
+        )
+
+        c, prev = invoke("GET", "/matches", token=admin["token"])
+        self.assertEqual(c, 200)
+        self.assertEqual(prev["count"], 1)
+        self.assertEqual(prev["matches"][0]["donationId"], don["donation"]["donationId"])
+
+        # Commit match, then repeat auto-match (0 created) and explicit match (409)
+        c, committed = invoke("POST", "/matches", {}, token=admin["token"])
+        self.assertEqual(c, 201)
+        self.assertEqual(committed["count"], 1)
+
+        c, repeat_auto = invoke("POST", "/matches", {}, token=admin["token"])
+        self.assertEqual(c, 201)
+        self.assertEqual(repeat_auto["count"], 0)
+
+        c, repeat_explicit = invoke("POST", "/matches", {
+            "donationId": don["donation"]["donationId"],
+            "requestId": req["request"]["requestId"],
+        }, token=admin["token"])
+        self.assertEqual(c, 409)
+
 
 if __name__ == "__main__":
     unittest.main()
