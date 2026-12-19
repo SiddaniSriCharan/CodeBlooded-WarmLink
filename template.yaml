@@ -21,14 +21,14 @@ Parameters:
 
 Globals:
   Function:
-    Runtime: nodejs20.x
+    Runtime: python3.12
     Timeout: 15
     MemorySize: 256
     Architectures:
       - arm64
     Environment:
       Variables:
-        NODE_ENV: production
+        ENVIRONMENT: production
         DYNAMODB_TABLE: !Ref WarmLinkTable
         CORS_ORIGIN: !Ref CorsOrigin
         JWT_SECRET: !Ref JwtSecret
@@ -105,7 +105,7 @@ Resources:
     Properties:
       FunctionName: !Sub warmlink-api-${EnvironmentName}
       CodeUri: backend/
-      Handler: src/handlers/router.handler
+      Handler: src.handlers.router.handler
       Description: WarmLink REST API Lambda router handling users, donations, shelters, requests, matching, assignments, and dashboard
       Policies:
         - DynamoDBCrudPolicy:
