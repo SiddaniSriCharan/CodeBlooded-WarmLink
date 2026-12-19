@@ -102,10 +102,11 @@ export default function AdminDashboard() {
               <div className="dash-list-item" key={`${m.donationId}-${m.requestId}`}>
                 <div>
                   <strong>
-                    {m.allocateQuantity} {m.itemType} → {m.shelterName}
+                    {m.allocatedQuantity ?? 0} {m.itemType || 'Items'} → {m.shelterName || 'Shelter'}
                   </strong>
                   <div className="dash-meta">
-                    {m.pickupLocation} → {m.dropoffLocation} • Score: {m.matchScore}
+                    {m.pickupLocation || 'Donor location'} → {m.dropoffLocation || 'Shelter location'} • Score:{' '}
+                    {m.score ?? '—'}
                   </div>
                 </div>
                 <span className="dash-badge">{m.priority}</span>
