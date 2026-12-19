@@ -13,8 +13,7 @@
     top: -60px;
     color: #eaf8ff;
     opacity: var(--opacity);
-    filter:
-        drop-shadow(0 0 3px rgba(160, 225, 255, 0.8)) drop-shadow(0 0 8px rgba(80, 180, 255, 0.35));
+    filter: drop-shadow(0 0 4px rgba(142, 220, 255, 0.35));
     animation: snow-fall linear infinite;
     will-change: transform;
 }
@@ -52,5 +51,13 @@
 
     to {
         transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .snowflake,
+    .snowflake-rotate {
+        animation: none !important;
+        display: none;
     }
 }

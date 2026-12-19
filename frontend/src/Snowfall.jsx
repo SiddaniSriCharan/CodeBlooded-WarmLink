@@ -1,15 +1,15 @@
 
 import './Snowfall.css'
 
-const flakes = Array.from({ length: 45 }, (_, i) => ({
+const flakes = Array.from({ length: 22 }, (_, i) => ({
     id: i,
-    left: `${(i * 37 + 11) % 100}%`,
-    size: 14 + ((i * 13) % 25),
-    duration: 12 + ((i * 7) % 15),
-    delay: -((i * 3) % 25),
-    drift: `${((i * 17) % 100) - 50}px`,
-    blur: i % 4 === 0 ? '2px' : i % 3 === 0 ? '1px' : '0px',
-    opacity: 0.45 + ((i * 11) % 50) / 100,
+    left: `${(i * 43 + 7) % 100}%`,
+    size: 10 + ((i * 9) % 16),
+    duration: 16 + ((i * 7) % 14),
+    delay: -((i * 4) % 24),
+    drift: `${((i * 13) % 60) - 30}px`,
+    blur: i % 3 === 0 ? '1px' : '0px',
+    opacity: 0.16 + ((i * 7) % 24) / 100,
     shape: i % 3,
 }))
 
