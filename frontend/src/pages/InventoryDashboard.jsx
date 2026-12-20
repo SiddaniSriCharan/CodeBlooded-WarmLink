@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { fetchInventorySummary } from '../api/client'
-import Snowfall from '../Snowfall'
-import '../App.css'
+import PublicLayout from '../components/PublicLayout'
 
 const CATEGORIES = ['', 'Blankets', 'Winter Jackets', 'Sweaters', 'Woollen Socks', 'Gloves', 'Scarves']
 const STATUSES = ['', 'AVAILABLE', 'PARTIALLY_RESERVED', 'RESERVED', 'PICKED_UP', 'DELIVERED', 'CANCELLED']
@@ -64,20 +62,8 @@ export default function InventoryDashboard() {
   const collectionPoints = data?.byCollectionPoint || []
 
   return (
-    <div className="app">
-      <Snowfall />
-      <nav className="navbar">
-        <Link to="/" className="logo" style={{ textDecoration: 'none', color: '#f4f9ff' }}>
-          ❄️ WarmLink
-        </Link>
-        <div className="nav-links">
-          <Link to="/">Home</Link>
-          <Link to="/inventory">Live Inventory</Link>
-          <Link to="/signin">Sign In</Link>
-        </div>
-      </nav>
-
-      <main style={{ width: 'min(1200px, 92%)', margin: '0 auto', padding: '36px 0 72px', position: 'relative', zIndex: 20 }}>
+    <PublicLayout>
+      <div style={{ width: 'min(1200px, 92%)', margin: '0 auto', padding: '36px 0 72px' }}>
         <div className="section-heading" style={{ marginBottom: '32px' }}>
           <span className="eyebrow">REAL-TIME SYNC (10S POLLING)</span>
           <h2>Live Donation <span>Inventory</span></h2>
@@ -145,7 +131,7 @@ export default function InventoryDashboard() {
             </article>
           ))}
         </div>
-      </main>
-    </div>
+      </div>
+    </PublicLayout>
   )
 }

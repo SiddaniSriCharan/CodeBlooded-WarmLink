@@ -24,6 +24,12 @@ import ShelterDashboard from './pages/ShelterDashboard'
 import VolunteerDashboard from './pages/VolunteerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
 import InventoryDashboard from './pages/InventoryDashboard'
+import AboutPage from './pages/AboutPage'
+import ImpactPage from './pages/ImpactPage'
+import DonatePage from './pages/DonatePage'
+import VolunteerPage from './pages/VolunteerPage'
+import SheltersPage from './pages/SheltersPage'
+import ContactPage from './pages/ContactPage'
 
 function HomePage() {
   const { auth, logout } = useAuth()
@@ -249,14 +255,14 @@ function HomePage() {
         <div className="logo">❄️ WarmLink</div>
 
         <div className="nav-links">
-          <a href="#home">Home</a>
-          <a href="#about">About</a>
-          <a href="#impact">Impact</a>
-          <a href="#donate">Donate</a>
-          <a href="#volunteer">Volunteer</a>
-          <a href="#shelters">Shelters</a>
+          <Link to="/home" style={{ color: '#9cddff', fontWeight: 700, borderBottom: '2px solid #9cddff', paddingBottom: '4px' }}>Home</Link>
+          <Link to="/about">About</Link>
+          <Link to="/impact">Impact</Link>
+          <Link to="/donate">Donate</Link>
+          <Link to="/volunteer">Volunteer</Link>
+          <Link to="/shelters">Shelters</Link>
           <Link to="/inventory">Inventory</Link>
-          <a href="#contact">Contact</a>
+          <Link to="/contact">Contact</Link>
         </div>
 
         <div className="nav-auth-actions">
@@ -298,10 +304,10 @@ function HomePage() {
             </p>
 
             <div className="hero-buttons">
-              <button className="primary-btn" onClick={() => scrollTo('donate')}>
+              <button className="primary-btn" onClick={() => navigate('/donate')}>
                 Donate Now
               </button>
-              <button className="secondary-btn" onClick={() => scrollTo('volunteer')}>
+              <button className="secondary-btn" onClick={() => navigate('/volunteer')}>
                 Become a Volunteer
               </button>
             </div>
@@ -786,7 +792,14 @@ function App() {
           }}
         />
         <Routes>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<Navigate to="/home" replace />} />
+          <Route path="/home" element={<HomePage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/impact" element={<ImpactPage />} />
+          <Route path="/donate" element={<DonatePage />} />
+          <Route path="/volunteer" element={<VolunteerPage />} />
+          <Route path="/shelters" element={<SheltersPage />} />
+          <Route path="/contact" element={<ContactPage />} />
           <Route path="/signin" element={<SignInPage />} />
           <Route path="/login" element={<SignInPage />} />
           <Route path="/register" element={<RegisterPage />} />
