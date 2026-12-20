@@ -20,6 +20,11 @@ from src.handlers.donations import (
     list_donations_handler,
     update_donation_handler,
 )
+from src.handlers.inventory import (
+    cancel_donation_handler,
+    get_collection_points_inventory_handler,
+    get_inventory_summary_handler,
+)
 from src.handlers.matches import create_matches_handler, preview_matches_handler
 from src.handlers.requests import (
     create_request_handler,
@@ -53,6 +58,9 @@ ROUTES: List[RouteEntry] = [
     ("GET", re.compile(r"^/donations$"), [], list_donations_handler),
     ("GET", re.compile(r"^/donations/([^/]+)$"), ["donationId"], get_donation_handler),
     ("PUT", re.compile(r"^/donations/([^/]+)$"), ["donationId"], update_donation_handler),
+    ("POST", re.compile(r"^/donations/([^/]+)/cancel$"), ["donationId"], cancel_donation_handler),
+    ("GET", re.compile(r"^/inventory/summary$"), [], get_inventory_summary_handler),
+    ("GET", re.compile(r"^/inventory/collection-points$"), [], get_collection_points_inventory_handler),
     ("POST", re.compile(r"^/shelters$"), [], create_shelter_handler),
     ("GET", re.compile(r"^/shelters$"), [], list_shelters_handler),
     ("GET", re.compile(r"^/shelters/([^/]+)$"), ["shelterId"], get_shelter_handler),

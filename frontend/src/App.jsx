@@ -22,6 +22,7 @@ import DonorDashboard from './pages/DonorDashboard'
 import ShelterDashboard from './pages/ShelterDashboard'
 import VolunteerDashboard from './pages/VolunteerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
+import InventoryDashboard from './pages/InventoryDashboard'
 
 function HomePage() {
   const { auth, logout } = useAuth()
@@ -253,6 +254,7 @@ function HomePage() {
           <a href="#donate">Donate</a>
           <a href="#volunteer">Volunteer</a>
           <a href="#shelters">Shelters</a>
+          <Link to="/inventory">Inventory</Link>
           <a href="#contact">Contact</a>
         </div>
 
@@ -772,6 +774,7 @@ function App() {
           <Route path="/signin" element={<SignInPage />} />
           <Route path="/login" element={<SignInPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/inventory" element={<InventoryDashboard />} />
 
           <Route
             path="/dashboard/donor"
