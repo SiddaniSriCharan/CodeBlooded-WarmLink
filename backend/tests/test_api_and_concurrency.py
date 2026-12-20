@@ -612,6 +612,84 @@ class WarmLinkPythonBackendTests(unittest.TestCase):
         }, token=admin["token"])
         self.assertEqual(c, 409)
 
+    def test_volunteer_assignment_rbac_and_ownership_enforcement(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dva@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "sva@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShVA", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 10
+        }, token=sh_u["token"])
+        _, m = invoke("POST", "/matches", {
+            "donationId": don["donation"]["donationId"],
+            "requestId": req["request"]["requestId"],
+            "quantity": 10,
+        }, token=sh_u["token"])
+        asg_id = m["assignments"][0]["assignmentId"]
+
+        _, vol_a = invoke("POST", "/volunteers", {"name": "Vol A", "email": "vola@ex.com", "phone": "111"})
+        _, vol_b = invoke("POST", "/volunteers", {"name": "Vol B", "email": "volb@ex.com", "phone": "222"})
+
+        # Donor and Shelter cannot claim assignments or update assignment status (403)
+        self.assertEqual(invoke("POST", f"/assignments/{asg_id}/claim", {}, token=donor["token"])[0], 403)
+        self.assertEqual(invoke("POST", f"/assignments/{asg_id}/claim", {}, token=sh_u["token"])[0], 403)
+        self.assertEqual(invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=donor["token"])[0], 403)
+        self.assertEqual(invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=sh_u["token"])[0], 403)
+
+        # Volunteer A claims assignment
+        self.assertEqual(invoke("POST", f"/assignments/{asg_id}/claim", {}, token=vol_a["token"])[0], 200)
+
+        # Volunteer B cannot update Volunteer A's claimed assignment (403)
+        self.assertEqual(
+            invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=vol_b["token"])[0],
+            403,
+        )
+
+        # Volunteer B cannot access Volunteer A's assignments (403)
+        self.assertEqual(
+            invoke("GET", f"/volunteers/{vol_a['volunteer']['userId']}/assignments", token=vol_b["token"])[0],
+            403,
+        )
+
+    def test_assignment_invalid_status_and_state_transitions(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dvt@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "svt@ex.com", "role": "Shelter"})
+        _, sh = invoke("POST", "/shelters", {"name": "ShVT", "area": "Delhi"}, token=sh_u["token"])
+        _, don = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 10}, token=donor["token"])
+        _, req = invoke("POST", "/requests", {
+            "shelterId": sh["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 10
+        }, token=sh_u["token"])
+        _, m = invoke("POST", "/matches", {
+            "donationId": don["donation"]["donationId"],
+            "requestId": req["request"]["requestId"],
+            "quantity": 10,
+        }, token=sh_u["token"])
+        asg_id = m["assignments"][0]["assignmentId"]
+
+        _, vol = invoke("POST", "/volunteers", {"name": "Vol T", "email": "volt@ex.com", "phone": "333"})
+        _, admin = invoke("POST", "/users", {"name": "Admin T", "email": "admt@ex.com", "role": "Admin"})
+
+        # AVAILABLE -> PICKED_UP rejected (403 for non-claiming volunteer, 409 for admin)
+        self.assertEqual(
+            invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=vol["token"])[0],
+            403,
+        )
+        self.assertEqual(
+            invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "PICKED_UP"}, token=admin["token"])[0],
+            409,
+        )
+
+        # Claim assignment, then test invalid status (400) and skipped PICKED_UP (CLAIMED -> DELIVERED -> 409)
+        self.assertEqual(invoke("POST", f"/assignments/{asg_id}/claim", {}, token=vol["token"])[0], 200)
+        self.assertEqual(
+            invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "INVALID_STATE"}, token=vol["token"])[0],
+            400,
+        )
+        self.assertEqual(
+            invoke("PATCH", f"/assignments/{asg_id}/status", {"status": "DELIVERED"}, token=vol["token"])[0],
+            409,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
