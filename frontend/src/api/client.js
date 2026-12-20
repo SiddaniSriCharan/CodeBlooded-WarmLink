@@ -209,3 +209,28 @@ export function sendContactMessage({ name, email, message }) {
     body: { name, email, message },
   });
 }
+
+export function cancelDonation(donationId, token) {
+  return apiRequest(`/donations/${encodeURIComponent(donationId)}/cancel`, {
+    method: 'POST',
+    body: {},
+    token,
+  })
+}
+
+export function fetchInventorySummary(params = {}, token) {
+  const qs = new URLSearchParams()
+  if (params.category) qs.set('category', params.category)
+  if (params.location) qs.set('location', params.location)
+  if (params.status) qs.set('status', params.status)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return apiRequest(`/inventory/summary${suffix}`, { token })
+}
+
+export function fetchCollectionPointsInventory(params = {}, token) {
+  const qs = new URLSearchParams()
+  if (params.category) qs.set('category', params.category)
+  if (params.location) qs.set('location', params.location)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return apiRequest(`/inventory/collection-points${suffix}`, { token })
+}
