@@ -14,8 +14,11 @@ import {
 } from 'recharts'
 import PublicLayout from '../components/PublicLayout'
 import { fetchInventorySummary, fetchPublicImpact } from '../api/client'
-
-const CHART_COLORS = ['#8edcff', '#55b2f0', '#b5eaff', '#3a86c8', '#70d6ff']
+import {
+  CATEGORY_CHART_COLORS,
+  CHART_THEME,
+  STATUS_METRIC_COLORS,
+} from '../constants/chartTheme'
 
 export default function ImpactPage() {
   const [inventory, setInventory] = useState(null)
@@ -101,13 +104,33 @@ export default function ImpactPage() {
             <div style={{ width: '100%', height: '250px' }}>
               <ResponsiveContainer>
                 <PieChart>
-                  <Pie data={categoryData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={52} outerRadius={88} paddingAngle={3}>
+                  <Pie
+                    data={categoryData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={88}
+                    paddingAngle={3}
+                    stroke={CHART_THEME.segmentBorder}
+                    strokeWidth={2}
+                  >
                     {categoryData.map((entry, idx) => (
-                      <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                      <Cell
+                        key={entry.name}
+                        fill={CATEGORY_CHART_COLORS[idx % CATEGORY_CHART_COLORS.length]}
+                        stroke={CHART_THEME.segmentBorder}
+                        strokeWidth={2}
+                      />
                     ))}
                   </Pie>
-                  <Tooltip contentStyle={{ background: '#071426', border: '1px solid #8edcff', borderRadius: '8px', color: '#f4f9ff' }} />
-                  <Legend />
+                  <Tooltip
+                    contentStyle={CHART_THEME.tooltipContentStyle}
+                    itemStyle={CHART_THEME.tooltipItemStyle}
+                    labelStyle={CHART_THEME.tooltipLabelStyle}
+                  />
+                  <Legend wrapperStyle={CHART_THEME.legendWrapperStyle} />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -119,11 +142,40 @@ export default function ImpactPage() {
             <div style={{ width: '100%', height: '250px' }}>
               <ResponsiveContainer>
                 <BarChart data={statusData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(190,230,255,0.12)" />
-                  <XAxis dataKey="name" stroke="#b4c5d8" fontSize={12} />
-                  <YAxis stroke="#b4c5d8" fontSize={12} />
-                  <Tooltip contentStyle={{ background: '#071426', border: '1px solid #8edcff', borderRadius: '8px', color: '#f4f9ff' }} />
-                  <Bar dataKey="count" fill="#8edcff" radius={[8, 8, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_THEME.gridLine} />
+                  <XAxis
+                    dataKey="name"
+                    stroke={CHART_THEME.secondaryText}
+                    tick={{ fill: CHART_THEME.secondaryText }}
+                    axisLine={{ stroke: CHART_THEME.gridLine }}
+                    tickLine={{ stroke: CHART_THEME.gridLine }}
+                    fontSize={12}
+                  />
+                  <YAxis
+                    stroke={CHART_THEME.secondaryText}
+                    tick={{ fill: CHART_THEME.secondaryText }}
+                    axisLine={{ stroke: CHART_THEME.gridLine }}
+                    tickLine={{ stroke: CHART_THEME.gridLine }}
+                    fontSize={12}
+                  />
+                  <Tooltip
+                    cursor={CHART_THEME.barHoverCursor}
+                    contentStyle={CHART_THEME.tooltipContentStyle}
+                    itemStyle={CHART_THEME.tooltipItemStyle}
+                    labelStyle={CHART_THEME.tooltipLabelStyle}
+                  />
+                  <Bar
+                    dataKey="count"
+                    radius={[8, 8, 0, 0]}
+                    activeBar={{ fillOpacity: 0.85, stroke: CHART_THEME.primaryText, strokeWidth: 1 }}
+                  >
+                    {statusData.map((entry) => (
+                      <Cell
+                        key={entry.name}
+                        fill={STATUS_METRIC_COLORS[entry.name] || CATEGORY_CHART_COLORS[0]}
+                      />
+                    ))}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -136,14 +188,50 @@ export default function ImpactPage() {
           <div style={{ width: '100%', height: '290px' }}>
             <ResponsiveContainer>
               <BarChart data={regionalData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(190,230,255,0.12)" />
-                <XAxis dataKey="name" stroke="#b4c5d8" fontSize={12} />
-                <YAxis stroke="#b4c5d8" fontSize={12} />
-                <Tooltip contentStyle={{ background: '#071426', border: '1px solid #8edcff', borderRadius: '8px', color: '#f4f9ff' }} />
-                <Legend />
-                <Bar dataKey="available" name="Available" fill="#8edcff" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="reserved" name="Reserved" fill="#55b2f0" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="delivered" name="Delivered" fill="#2e72a8" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_THEME.gridLine} />
+                <XAxis
+                  dataKey="name"
+                  stroke={CHART_THEME.secondaryText}
+                  tick={{ fill: CHART_THEME.secondaryText }}
+                  axisLine={{ stroke: CHART_THEME.gridLine }}
+                  tickLine={{ stroke: CHART_THEME.gridLine }}
+                  fontSize={12}
+                />
+                <YAxis
+                  stroke={CHART_THEME.secondaryText}
+                  tick={{ fill: CHART_THEME.secondaryText }}
+                  axisLine={{ stroke: CHART_THEME.gridLine }}
+                  tickLine={{ stroke: CHART_THEME.gridLine }}
+                  fontSize={12}
+                />
+                <Tooltip
+                  cursor={CHART_THEME.barHoverCursor}
+                  contentStyle={CHART_THEME.tooltipContentStyle}
+                  itemStyle={CHART_THEME.tooltipItemStyle}
+                  labelStyle={CHART_THEME.tooltipLabelStyle}
+                />
+                <Legend wrapperStyle={CHART_THEME.legendWrapperStyle} />
+                <Bar
+                  dataKey="available"
+                  name="Available"
+                  fill={STATUS_METRIC_COLORS.Available}
+                  radius={[4, 4, 0, 0]}
+                  activeBar={{ fillOpacity: 0.85, stroke: CHART_THEME.primaryText, strokeWidth: 1 }}
+                />
+                <Bar
+                  dataKey="reserved"
+                  name="Reserved"
+                  fill={STATUS_METRIC_COLORS.Reserved}
+                  radius={[4, 4, 0, 0]}
+                  activeBar={{ fillOpacity: 0.85, stroke: CHART_THEME.primaryText, strokeWidth: 1 }}
+                />
+                <Bar
+                  dataKey="delivered"
+                  name="Delivered"
+                  fill={STATUS_METRIC_COLORS.Delivered}
+                  radius={[4, 4, 0, 0]}
+                  activeBar={{ fillOpacity: 0.85, stroke: CHART_THEME.primaryText, strokeWidth: 1 }}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
