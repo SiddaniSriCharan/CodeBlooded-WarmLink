@@ -352,8 +352,15 @@ button {
 
 /* IMPACT */
 .impact-cards {
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.impact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #9cddff;
 }
 
 .impact-card {

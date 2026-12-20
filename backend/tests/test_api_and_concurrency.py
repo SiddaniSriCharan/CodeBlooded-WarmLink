@@ -690,6 +690,77 @@ class WarmLinkPythonBackendTests(unittest.TestCase):
             409,
         )
 
+    def test_public_impact_dashboard_metrics_and_backward_compatibility(self):
+        _, donor = invoke("POST", "/users", {"name": "D", "email": "dimp@ex.com", "role": "Donor"})
+        _, sh_u = invoke("POST", "/users", {"name": "S", "email": "simp@ex.com", "role": "Shelter"})
+
+        # Register 3 shelters, only 1 will receive a DELIVERED assignment
+        _, sh1 = invoke("POST", "/shelters", {"name": "Sh1", "area": "Delhi"}, token=sh_u["token"])
+        _, sh2 = invoke("POST", "/shelters", {"name": "Sh2", "area": "Delhi"}, token=sh_u["token"])
+        invoke("POST", "/shelters", {"name": "Sh3", "area": "Delhi"}, token=sh_u["token"])
+
+        # Donate blankets (12 + 8 = 20) and jackets via aliases ("coat" 7 + "jackets" 5 = 12)
+        _, d_b1 = invoke("POST", "/donations", {"itemType": "Blankets", "quantity": 12}, token=donor["token"])
+        _, d_b2 = invoke("POST", "/donations", {"itemType": "blanket", "quantity": 8}, token=donor["token"])
+        _, d_j1 = invoke("POST", "/donations", {"itemType": "coat", "quantity": 7}, token=donor["token"])
+        invoke("POST", "/donations", {"itemType": "jackets", "quantity": 5}, token=donor["token"])
+
+        # Requests for Sh1 and Sh2
+        _, r1 = invoke("POST", "/requests", {
+            "shelterId": sh1["shelter"]["shelterId"], "itemType": "Blankets", "requestedQuantity": 10
+        }, token=sh_u["token"])
+        _, r2 = invoke("POST", "/requests", {
+            "shelterId": sh2["shelter"]["shelterId"], "itemType": "Winter Jackets", "requestedQuantity": 6
+        }, token=sh_u["token"])
+
+        # Match 2 assignments to Sh1 (will be DELIVERED by vol_delivered) and 1 to Sh2 (will stay CLAIMED by vol_active)
+        _, m1 = invoke("POST", "/matches", {
+            "donationId": d_b1["donation"]["donationId"], "requestId": r1["request"]["requestId"], "quantity": 6
+        }, token=sh_u["token"])
+        _, m2 = invoke("POST", "/matches", {
+            "donationId": d_b2["donation"]["donationId"], "requestId": r1["request"]["requestId"], "quantity": 4
+        }, token=sh_u["token"])
+        _, m3 = invoke("POST", "/matches", {
+            "donationId": d_j1["donation"]["donationId"], "requestId": r2["request"]["requestId"], "quantity": 6
+        }, token=sh_u["token"])
+
+        asg1 = m1["assignments"][0]["assignmentId"]
+        asg2 = m2["assignments"][0]["assignmentId"]
+        asg3 = m3["assignments"][0]["assignmentId"]
+
+        _, vol_delivered = invoke("POST", "/volunteers", {"name": "VD", "email": "vd@ex.com", "phone": "111"})
+        _, vol_active = invoke("POST", "/volunteers", {"name": "VA", "email": "va@ex.com", "phone": "222"})
+        # Registered volunteer with no assignments
+        invoke("POST", "/volunteers", {"name": "VI", "email": "vi@ex.com", "phone": "333"})
+
+        # vol_delivered completes both asg1 and asg2 -> 2 DELIVERED assignments to 1 shelter (Sh1), total 10 units
+        for aid in (asg1, asg2):
+            invoke("POST", f"/assignments/{aid}/claim", {}, token=vol_delivered["token"])
+            invoke("PATCH", f"/assignments/{aid}/status", {"status": "PICKED_UP"}, token=vol_delivered["token"])
+            invoke("PATCH", f"/assignments/{aid}/status", {"status": "DELIVERED"}, token=vol_delivered["token"])
+
+        # vol_active claims asg3 -> active volunteer (CLAIMED)
+        invoke("POST", f"/assignments/{asg3}/claim", {}, token=vol_active["token"])
+
+        c, res = invoke("GET", "/impact")
+        self.assertEqual(c, 200)
+        imp = res["impact"]
+
+        # New metrics
+        self.assertEqual(imp["totalBlanketsDonated"], 20)
+        self.assertEqual(imp["totalJacketsDonated"], 12)
+        self.assertEqual(imp["sheltersSupported"], 1)
+        self.assertEqual(imp["successfulDeliveries"], 2)
+        self.assertEqual(imp["activeVolunteers"], 1)
+
+        # Backward-compatible fields
+        self.assertEqual(imp["totalDonations"], 4)
+        self.assertEqual(imp["totalDonatedItems"], 32)
+        self.assertEqual(imp["totalShelters"], 3)
+        self.assertEqual(imp["totalVolunteers"], 3)
+        self.assertEqual(imp["totalDeliveredSupplies"], 10)
+        self.assertIn("generatedAt", imp)
+
 
 if __name__ == "__main__":
     unittest.main()

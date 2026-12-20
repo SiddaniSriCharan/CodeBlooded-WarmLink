@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
+import { Building2, Layers, Shirt, Truck, Users } from 'lucide-react'
 import './App.css'
 import Snowfall from './Snowfall'
 import {
@@ -456,24 +457,39 @@ function HomePage() {
 
           <div className="impact-cards">
             <article className="impact-card">
-              <div className="impact-icon">🧥</div>
-              <h3>{impact ? impact.totalDonatedItems.toLocaleString() : '—'}</h3>
-              <p>Warm items pledged ({impact ? impact.totalDonations : 0} donations)</p>
+              <div className="impact-icon">
+                <Layers size={30} />
+              </div>
+              <h3>{impactLoading ? '—' : (impact?.totalBlanketsDonated ?? 0).toLocaleString()}</h3>
+              <p>Total Blankets Donated</p>
             </article>
             <article className="impact-card">
-              <div className="impact-icon">🤝</div>
-              <h3>{impact ? impact.totalVolunteers.toLocaleString() : '—'}</h3>
-              <p>Registered volunteers</p>
+              <div className="impact-icon">
+                <Shirt size={30} />
+              </div>
+              <h3>{impactLoading ? '—' : (impact?.totalJacketsDonated ?? 0).toLocaleString()}</h3>
+              <p>Total Jackets Donated</p>
             </article>
             <article className="impact-card">
-              <div className="impact-icon">🏠</div>
-              <h3>{impact ? impact.totalShelters.toLocaleString() : '—'}</h3>
-              <p>Partner shelters</p>
+              <div className="impact-icon">
+                <Building2 size={30} />
+              </div>
+              <h3>{impactLoading ? '—' : (impact?.sheltersSupported ?? 0).toLocaleString()}</h3>
+              <p>Shelters Supported</p>
             </article>
             <article className="impact-card">
-              <div className="impact-icon">❤️</div>
-              <h3>{impact ? impact.totalDeliveredSupplies.toLocaleString() : '—'}</h3>
-              <p>Supplies delivered</p>
+              <div className="impact-icon">
+                <Truck size={30} />
+              </div>
+              <h3>{impactLoading ? '—' : (impact?.successfulDeliveries ?? 0).toLocaleString()}</h3>
+              <p>Successful Deliveries</p>
+            </article>
+            <article className="impact-card">
+              <div className="impact-icon">
+                <Users size={30} />
+              </div>
+              <h3>{impactLoading ? '—' : (impact?.activeVolunteers ?? 0).toLocaleString()}</h3>
+              <p>Active Volunteers</p>
             </article>
           </div>
         </section>
